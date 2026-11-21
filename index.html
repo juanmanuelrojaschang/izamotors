@@ -1,4 +1,4 @@
-<!--IZAV:235-->
+<!--IZAV:236-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -5352,13 +5352,32 @@ function registrarLocal(ot){
         aviso('No encuentro la placa '+esc(d.placa)+' en la base. '+
               'Tiene que existir el vehículo antes de registrar la orden.');return;
       }
-      sb.rpc('nuevo_numero_ot').then(function(rn){
-        if(!rn||!rn.data||rn.error){
-          aviso('La base no entregó número. Intenta de nuevo en un momento.');return;
-        }
-        registrarLocalYa(d,rn.data,rv.data);
-      },function(){ aviso('La base no entregó número. Intenta de nuevo en un momento.') });
+      /* Casi siempre el borrador varado es el gemelo de una orden que
+         SÍ se creó. Registrarlo otra vez sería el tercer duplicado. */
+      sb.from('ordenes').select('numero,estado_taller')
+        .eq('vehiculo_id',rv.data.id)
+        .not('estado_taller','in','("ENTREGADO","ANULADO")')
+        .order('ingreso',{ascending:false}).limit(1)
+        .then(function(ra){
+          var ab=(ra.data||[])[0];
+          if(ab){
+            confirmar('El auto '+esc(d.placa)+' ya tiene la orden '+otCorto(ab.numero)+
+              ' abierta en la base.\n\nEste borrador es casi seguro el mismo auto, '+
+              'que quedó duplicado en este equipo.\n\n¿Registrarlo igual como una orden aparte?',
+              function(){ pedirNumeroLocal(d,rv.data) },'Registrar igual');
+            return;
+          }
+          pedirNumeroLocal(d,rv.data);
+        },function(){ pedirNumeroLocal(d,rv.data) });
     },function(e){ aviso('No se pudo consultar la placa: '+((e&&e.message)||'sin respuesta')) });
+}
+function pedirNumeroLocal(d,veh){
+  sb.rpc('nuevo_numero_ot').then(function(rn){
+    if(!rn||!rn.data||rn.error){
+      aviso('La base no entregó número. Intenta de nuevo en un momento.');return;
+    }
+    registrarLocalYa(d,rn.data,veh);
+  },function(){ aviso('La base no entregó número. Intenta de nuevo en un momento.') });
 }
 function registrarLocalYa(d,num,veh){
   var reg=d.reg||{};
@@ -6345,9 +6364,28 @@ var PASO_ACTUAL=1,SESION_ACT=false,ORD=null;   /* recepción en curso · distint
    barra de arriba. La barra se escribía una sola vez, al entrar al
    paso 5, y la base devuelve el número definitivo un segundo después:
    quedaba mostrando el número de la orden anterior. */
+/* El borrador se guarda en este equipo bajo el número que tenga la
+   orden en ese momento. Cuando la base entrega el definitivo hay que
+   MUDARLO, no dejar el viejo: si no, el mismo auto aparece dos veces
+   en el listado, una con la etiqueta local y otra con su número. */
+function mudarBorrador(viejo,nuevo){
+  if(!viejo||!nuevo||viejo===nuevo)return;
+  try{
+    var o=DB.leer(),d=o[viejo];
+    if(!d)return;
+    delete o[viejo];
+    d.ot=nuevo;
+    var ya=o[nuevo]||{};
+    Object.keys(ya).forEach(function(k){ if(d[k]===undefined)d[k]=ya[k] });
+    o[nuevo]=d;
+    DB.guardar(o);
+  }catch(e){}
+}
 function ponerOT(n,prov){
+  var viejo=OT_NUM,eraProv=OT_PROV;
   OT_NUM=n;
   OT_PROV=!!prov;
+  if(eraProv&&!OT_PROV)mudarBorrador(viejo,n);
   var g=document.getElementById('gOT'); if(g)g.textContent=n;
   if(ORD)ORD.num=n;
   var d=document.getElementById('dondeEstoy');
@@ -14359,7 +14397,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=235;
+var APP_VER=236;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
