@@ -1,4 +1,4 @@
-<!--IZAV:236-->
+<!--IZAV:237-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -3089,17 +3089,40 @@ function srvPintarLista(fam,filtro){
   var dl=$('servLista');if(!dl)return;
   /* sin tildes de los dos lados: "diagnostico" encuentra Diagnóstico */
   var q=mmLlano(filtro);
-  var l=srvDeFamilia(fam).filter(function(s){
-    return !q||mmLlano(s.descripcion).indexOf(q)>-1;
-  });
+  /* Con dos letras ya se busca en TODO el catálogo, no solo dentro de
+     la familia abierta: el que escribe "certifi" no tiene por qué
+     saber que eso vive en Gas GLP / GNV. Al elegirlo, la familia se
+     acomoda sola. */
+  var ancho=q.length>=2,l;
+  if(ancho){
+    var fl=mmLlano(fam||'');
+    l=SERVICIOS.filter(function(s){ return mmLlano(s.descripcion).indexOf(q)>-1 })
+      .sort(function(a,b){
+        /* primero la familia abierta, y dentro de ella lo que empieza igual */
+        var fa=(mmLlano(srvFamiliaDe(a))===fl)?0:1,
+            fb=(mmLlano(srvFamiliaDe(b))===fl)?0:1;
+        if(fa!==fb)return fa-fb;
+        var pa=(mmLlano(a.descripcion).indexOf(q)===0)?0:1,
+            pb=(mmLlano(b.descripcion).indexOf(q)===0)?0:1;
+        if(pa!==pb)return pa-pb;
+        return String(a.descripcion).localeCompare(String(b.descripcion),'es');
+      }).slice(0,40);
+  } else {
+    l=srvDeFamilia(fam);
+  }
   dl.innerHTML=l.length
     ? l.map(function(s){
+        var fs=srvFamiliaDe(s);
+        var otra=(ancho&&fs&&mmLlano(fs)!==mmLlano(fam||''))
+          ? ' <i style="opacity:.55;font-style:normal">· '+esc(fs)+'</i>' : '';
         return '<button type="button" class="srvOp" onclick="srvElegir(&quot;'+
           String(s.codigo).replace(/"/g,'')+'&quot;)">'+
-          '<span class="d">'+s.descripcion+'</span>'+
+          '<span class="d">'+s.descripcion+otra+'</span>'+
           '<span class="p">'+S(Number(s.prec1||s.precio||0))+'</span></button>';
       }).join('')
-    : '<div class="srvVacio">Sin servicios'+(q?' con "'+filtro+'"':'')+' en esta familia.</div>';
+    : '<div class="srvVacio">'+(q
+        ? 'Ningún servicio del catálogo dice "'+esc(filtro)+'".'
+        : 'Sin servicios en esta familia.')+'</div>';
   dl.classList.toggle('on',SRV_ABIERTA);
   srvAcomodarLista();
 }
@@ -3135,10 +3158,12 @@ function srvAbrir(){
   var c=$('servFam'), d=$('servDesc'), v=d?d.value:'';
   /* Si lo que está escrito es un servicio ya elegido, filtrar por ese
      texto deja la lista vacía y no hay cómo cambiar de opción sin
-     borrar letra por letra. En ese caso se abre la familia completa. */
-  if(SRV_SEL||srvDeFamilia(c?c.value:'').filter(function(x){
-       return String(x.descripcion).toLowerCase()
-              .indexOf(String(v).trim().toLowerCase())>-1;
+     borrar letra por letra. En ese caso se abre la familia completa.
+     Se busca contra todo el catálogo, igual que al escribir. */
+  var t=mmLlano(v);
+  if(SRV_SEL||t.length<2||
+     SERVICIOS.filter(function(x){
+       return mmLlano(x.descripcion).indexOf(t)>-1;
      }).length===0) v='';
   srvPintarLista(c?c.value:'', v);
 }
@@ -6225,6 +6250,7 @@ function cargarLineasOrden(ordenId,cb){
        las líneas de otro momento, que el siguiente guardado insertaba
        como si fueran nuevas. */
     LINEAS_SERV=[];LINEAS_REP=[];
+    SEQ_LINEA=0;
     if(!lin.length){
       try{pintarPresupuestoLista()}catch(e){}
       cb&&cb();return;
@@ -6236,12 +6262,16 @@ function cargarLineasOrden(ordenId,cb){
       if(l.tipo==='MO')
         LINEAS_SERV.push({codigo:l.cod_alm||'',codigo2:l.cod2||'',
           desc:l.desc,precio:l.final||l.precio,cant:l.cant||1,
-          adic:l.adic||'',id_bd:l.id,de_vent:dv});
+          adic:l.adic||'',id_bd:l.id,de_vent:dv,seq:l.seq||0});
       else if(l.incluir)
         LINEAS_REP.push({codigo:l.cod_alm||'',codigo2:l.cod2||'',
           desc:l.desc,precio:l.final||l.precio,cant:l.cant||1,
           marca:l.marca||'',modelo:l.modelo||'',ubicacion:l.ubic||'',
-          adic:l.adic||'',id_bd:l.id,de_vent:dv});
+          adic:l.adic||'',id_bd:l.id,de_vent:dv,seq:l.seq||0});
+    });
+    /* el contador sigue donde quedó la orden, no desde cero */
+    LINEAS_SERV.concat(LINEAS_REP).forEach(function(l){
+      if(l.seq>SEQ_LINEA)SEQ_LINEA=l.seq;
     });
     /* Solo las líneas que de verdad entraron a las listas del taller
        se pueden borrar después. Un repuesto que ventanilla retiró no
@@ -7909,7 +7939,7 @@ function recibir(){
      que no pasó por iniciar(), una orden que recién nace no hereda
      líneas, mecánico ni comentario de la anterior. El mecánico se
      limpia ANTES de pintar el combo, que se arma con MECANICO_OT. */
-  LINEAS_SERV=[];LINEAS_REP=[];
+  LINEAS_SERV=[];LINEAS_REP=[];SEQ_LINEA=0;
   MECANICO_OT='';LAVADOR_OT='';
   if($('sintoma'))$('sintoma').value='';
   pintarMecanicos('');
@@ -9398,7 +9428,7 @@ function limpiarOrdenEnMemoria(){
   HITOS={};PRELIM_REV=0;TIENE_P2=false;
   EDITANDO_OT=false;AGREGANDO=false;
   MECANICO_OT='';LAVADOR_OT='';
-  LINEAS_SERV=[];LINEAS_REP=[];LINEAS_CARGADAS=false;LIN_BD_IDS=[];
+  LINEAS_SERV=[];LINEAS_REP=[];LINEAS_CARGADAS=false;LIN_BD_IDS=[];SEQ_LINEA=0;
   DET_PIDIENDO='';DET_PENDIENTE=false;
   SEL={};SEL_SERV={};BITACORA={};estadoZ={};
   FOTOS=[];FOTOS_MINI=[];REG=null;
@@ -12371,6 +12401,10 @@ function cliDevolverYa(m){
    Se guarda de a uno; si llega otro pedido mientras tanto, se anota y
    se corre al terminar. */
 var DET_EN_VUELO=false,DET_PENDIENTE=false;
+/* Número de línea dentro de la orden. Se asigna al agregarla, no al
+   grabarla: una línea que no entró al primer intento conserva su
+   lugar en vez de irse al final cuando por fin entra. */
+var SEQ_LINEA=0;
 function guardarDetalleBD(){
   if(!sb||!OT_NUM||OT_PROV)return;
   /* Sin orden abierta no hay nada que guardar, y OT_NUM puede haber
@@ -12437,6 +12471,7 @@ function guardarDetalleBD(){
          "bórralo". */
       function campos(l,tipo,esNueva){
         var d={descripcion:l.desc,cantidad:l.cant||1,precio_taller:l.precio};
+        if(l.seq)d.orden_linea=l.seq;
         function pon(k,val){
           if(val!==undefined&&val!==null&&String(val)!=='')d[k]=val;
           else if(esNueva)d[k]=null;
@@ -12463,6 +12498,9 @@ function guardarDetalleBD(){
         }
         nuevas.push(l);
         l._insertando=true;
+        /* El lugar se reserva acá, en el orden en que están en la
+           lista, que es el orden en que las pidió el asesor. */
+        if(!l.seq){ l.seq=++SEQ_LINEA }
         var f=campos(l,tipo,true);
         f.orden_id=oid; f.tipo=tipo; f.agregado_por='taller';
         f.adicional=l.adic||null;
@@ -12751,7 +12789,8 @@ function campoSiHay(d,k,val){
    una orden entera. */
 function cargarLineasBD(ordenId,cb){
   if(!sb){cb([],false);return}
-  sb.from('orden_detalle').select('*').eq('orden_id',ordenId).order('id')
+  sb.from('orden_detalle').select('*').eq('orden_id',ordenId)
+    .order('orden_linea',{ascending:true,nullsFirst:false}).order('id')
     .then(function(r){
       if(r.error){cb([],false);return}
       cb((r.data||[]).map(function(l){
@@ -12762,7 +12801,8 @@ function cargarLineasBD(ordenId,cb){
                 incluir:(l.cobrado!==false),cambio:l.cambio||'',orig:l.descripcion_original||'',
                 nota:l.nota_cambio||'',desp:l.despachado_el||null,desp_por:l.despachado_por||'',
                 por:l.agregado_por||'',sub:l.sub_desc||'',adic:l.adicional||'',
-                cod2:l.codigo2||'',ubic:l.ubicacion||'',marca:l.marca||'',modelo:l.modelo||''};
+                cod2:l.codigo2||'',ubic:l.ubicacion||'',marca:l.marca||'',modelo:l.modelo||'',
+                seq:l.orden_linea||0};
       }),true);
     },function(){cb([],false)});
 }
@@ -14397,7 +14437,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=236;
+var APP_VER=237;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
