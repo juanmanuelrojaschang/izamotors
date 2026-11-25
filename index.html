@@ -1,4 +1,4 @@
-<!--IZAV:237-->
+<!--IZAV:239-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -5756,6 +5756,8 @@ function bdAbrir(id){
       '<div><label>Apellidos o razón social</label><input id="edNom" oninput="capitalizar(this)" value="'+esc(c.apellidos||c.nombre)+'"></div>'+
       '<div><label>Teléfono</label><input id="edTel" value="'+(c.telefono||'')+'"></div>'+
       '<div><label>Correo</label><input id="edMail" value="'+(c.email||'')+'"></div>'+
+      '<div style="grid-column:1/-1"><label>Dirección</label>'+
+        '<input id="edDir" value="'+esc(c.direccion||'')+'" placeholder="opcional"></div>'+
       '<div><label>Nivel</label><select id="edNivel" disabled>'+optNiveles('Plata')+'</select>'+
         '<div class="hint" style="margin:3px 0 0">Todos arrancan en Plata · los ascensos se definirán después</div></div>'+
       '<div><label>Flota declarada</label><select id="edFlota">'+optFlotas(c.flota_id)+'</select></div>'+
@@ -5785,6 +5787,7 @@ function bdGuardar(id){
     nombres:$('edNombres').value.trim(),apellidos:$('edNom').value.trim(),
     nombre:($('edNombres').value.trim()+' '+$('edNom').value.trim()).trim(),
     telefono:$('edTel').value.trim(),email:($('edMail').value.trim()||null),nivel:'Plata',
+    direccion:(($('edDir')&&$('edDir').value.trim())||null),
     flota_id:($('edFlota').value?Number($('edFlota').value):null),
     flota_declarada_el:($('edFlota').value?new Date().toISOString():null)
   }).eq('id',id).then(function(r){
@@ -5864,6 +5867,12 @@ function formCliente(pref){
     '<div><label>Teléfono</label><input id="nvTel" inputmode="numeric" placeholder="obligatorio · 9XX XXX XXX"></div>'+
     '<div><label>Correo</label><input id="nvMail" type="email" placeholder="opcional"></div>'+
   '</div>'+
+  /* La dirección la pide RS-TALLER para el comprobante. Si el cliente
+     está en el padrón, llega sola al escribir el documento. */
+  '<div style="margin-top:10px">'+
+    '<label>Dirección</label>'+
+    '<input id="nvDir" autocomplete="off" placeholder="opcional">'+
+  '</div>'+
   '<h3 style="margin-top:18px;font-size:15px">Primer vehículo</h3>'+
   formVehiculo(pref);
 }
@@ -5921,7 +5930,8 @@ function guardarClienteNuevo(volverA){
   if(!doc){msg.innerHTML='<div class="aviso rojo">El documento es obligatorio.</div>';return}
   msg.innerHTML='<div class="hint">Guardando…</div>';
   var reg={tipo_doc:tipo,num_doc:doc,nombre:nom,
-    telefono:$('nvTel').value.trim(),email:($('nvMail').value.trim()||null),nivel:'Plata'};
+    telefono:$('nvTel').value.trim(),email:($('nvMail').value.trim()||null),nivel:'Plata',
+    direccion:(($('nvDir')&&$('nvDir').value.trim())||null)};
   if(pideRazon()){reg.razon_social=nom}
   else{reg.nombres=$('nvNombres').value.trim();reg.apellidos=$('nvApellidos').value.trim()}
   var fl=$('nvFlota')?$('nvFlota').value:'';
@@ -10169,9 +10179,9 @@ function pintarTienda(){
   cargarOrdenesBD(['PRELIM_APROBADA','PRELIM2_APROBADA','DEF_ENVIADA','PAGADA'],function(lista){
     var ids=lista.map(function(o){return o.id});
     if(!ids.length){KAN_TIENDA=[];pintarKanbanTienda();return}
-    sb.from('orden_detalle').select('orden_id,tipo,cobrado,despachado_el').in('orden_id',ids).then(function(r){
+    detallePorOrdenes(ids,'orden_id,tipo,cobrado,despachado_el',null,function(filas){
       var por={};
-      (r.data||[]).forEach(function(l){
+      filas.forEach(function(l){
         if(l.tipo!=='REP'||l.cobrado===false)return;
         por[l.orden_id]=por[l.orden_id]||{t:0,d:0};
         por[l.orden_id].t++; if(l.despachado_el)por[l.orden_id].d++;
@@ -10188,7 +10198,7 @@ function pintarTienda(){
           mins:minsDesde(o.def_aprob||o.aprob)||0,extra:'cobrada'}));
       });
       pintarKanbanTienda();
-    },function(){});
+    });
   },tiendaTodos()?null:sedeElegida(TIENDA_SEDE));
 }
 
@@ -10571,8 +10581,7 @@ function padronAplicar(p,desdeDoc){
   else if(p.clase==='Empresa'){ pon('nvRazon',p.nombre); pon('nvApellidos',p.nombre) }
   else { var pr=partirNombre(p); pon('nvApellidos',pr.ap); pon('nvNombres',pr.no) }
   pon('nvTel',p.telefono||'');
-  var ez=document.getElementById('nvDir');
-  if(ez&&p.direccion&&!ez.value.trim())ez.value=p.direccion;
+  pon('nvDir',p.direccion||'');
 }
 
 /* ============ ANULACIONES ============
@@ -12656,16 +12665,16 @@ function cargarAdicPend(lista,cb){
   ADIC_PEND={};
   var ids=lista.map(function(o){return o.id}).filter(Boolean);
   if(!sb||!ids.length){cb();return}
-  sb.from('orden_detalle').select('orden_id,cantidad,precio_taller,precio_caja')
-    .in('orden_id',ids).eq('adicional','PEND')
-    .then(function(r){
-      (r.data||[]).forEach(function(l){
+  detallePorOrdenes(ids,'orden_id,cantidad,precio_taller,precio_caja',
+    function(q){ return q.eq('adicional','PEND') },
+    function(filas){
+      filas.forEach(function(l){
         var a=ADIC_PEND[l.orden_id]||(ADIC_PEND[l.orden_id]={n:0,monto:0});
         var p=(l.precio_caja!==null&&l.precio_caja!==undefined)?l.precio_caja:l.precio_taller;
         a.n++;a.monto+=(Number(p)||0)*(Number(l.cantidad)||1);
       });
       cb();
-    },function(){cb()});
+    });
 }
 /* Ficha del vehículo y del cliente dentro de la OT.
    Ya no se usan órdenes de trabajo en papel, así que lo que antes se
@@ -12829,20 +12838,46 @@ var VENT_ESTADOS=['PRELIM_APROBADA','PRELIM2_ENVIADA','PRELIM2_APROBADA',
    la bandeja únicamente si tiene repuestos sin bajar al piso. */
 var VENT_SOLO_SI_FALTA_DESPACHO=['DEF_APROBADA'];
 var VENT_PEND_DESP={};
+/* La base devuelve como máximo 1000 filas por consulta. Con la
+   bandeja llena, las líneas de las órdenes más nuevas quedaban fuera
+   del corte: ventanilla no veía que tenían repuestos por despachar, y
+   las de etapa tardía desaparecían del listado. Se pide por tandas de
+   órdenes, y dentro de cada tanda por páginas hasta que se acaba. */
+var DET_PAGINA=1000,DET_POR_TANDA=40;
+function detallePorOrdenes(ids,cols,afinar,cb){
+  var filas=[],tandas=[],i;
+  for(i=0;i<ids.length;i+=DET_POR_TANDA)tandas.push(ids.slice(i,i+DET_POR_TANDA));
+  var t=0;
+  function tanda(){
+    if(t>=tandas.length){cb(filas);return}
+    var grupo=tandas[t++],desde=0;
+    function pagina(){
+      var q=sb.from('orden_detalle').select(cols).in('orden_id',grupo);
+      if(afinar)q=afinar(q);
+      q.order('id').range(desde,desde+DET_PAGINA-1).then(function(r){
+        var d=(r.data||[]);
+        filas=filas.concat(d);
+        if(d.length===DET_PAGINA){desde+=DET_PAGINA;pagina();return}
+        tanda();
+      },function(){ tanda() });
+    }
+    pagina();
+  }
+  tanda();
+}
 function cargarPendDespacho(lista,cb){
   VENT_PEND_DESP={};
   var ids=lista.map(function(o){return o.id}).filter(Boolean);
   if(!sb||!ids.length){cb();return}
-  sb.from('orden_detalle').select('orden_id,tipo,cobrado,despachado_el,anulada')
-    .in('orden_id',ids)
-    .then(function(r){
-      (r.data||[]).forEach(function(l){
+  detallePorOrdenes(ids,'orden_id,tipo,cobrado,despachado_el,anulada',null,
+    function(filas){
+      filas.forEach(function(l){
         if(l.tipo!=='REP'||l.cobrado===false||l.anulada)return;
         var a=VENT_PEND_DESP[l.orden_id]||(VENT_PEND_DESP[l.orden_id]={t:0,d:0});
         a.t++; if(l.despachado_el)a.d++;
       });
       cb();
-    },function(){cb()});
+    });
 }
 function ventFaltaDespacho(o){
   var a=VENT_PEND_DESP[o.id];
@@ -14437,7 +14472,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=237;
+var APP_VER=239;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
