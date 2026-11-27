@@ -1,4 +1,4 @@
-<!--IZAV:243-->
+<!--IZAV:244-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -1665,12 +1665,11 @@ tr.sel td{background:var(--rojo-cl)}
   </div>
   <div class="card" id="usrBuscarCard">
     <h3>👥 Buscar usuarios</h3>
-    <div class="hint" style="margin:0 0 10px">Elige un local o un perfil para ver la lista, o escribe el nombre.
+    <div class="hint" style="margin:0 0 10px">Filtra por local y por perfil (se combinan) o escribe el nombre.
       Incluye a los mecánicos y lavadores.</div>
     <div class="grid g3">
-      <div><label>Ver por</label><select id="usrPor" onchange="usrPorCambia()">
-        <option value="local">Local</option><option value="perfil">Perfil</option></select></div>
-      <div><label id="usrGrupoLbl">Local</label><select id="usrGrupo" onchange="usrGrupoCambia()"></select></div>
+      <div><label>Local</label><select id="usrLocSel" onchange="usrFiltroCambia()"></select></div>
+      <div><label>Perfil</label><select id="usrPerSel" onchange="usrFiltroCambia()"></select></div>
       <div><label>Buscar por nombre</label><input id="usrBusca" placeholder="Nombre, usuario o código" oninput="usrPintar()"></div>
     </div>
     <div id="usrResumen" class="hint" style="margin:12px 0 8px"></div>
@@ -6088,7 +6087,7 @@ function bdAgregarAuto(clienteId){
    USUARIOS Y PERMISOS
    ============================================================ */
 var USUARIOS_LISTA=[], USR_EDITANDO=null, USR_ABIERTO=null,
-    USR_POR='local', USR_GRUPO=null, USR_CARGADO=false;
+    USR_LOC='', USR_PER='', USR_CARGADO=false;
 /* La lista completa en una sola columna era larguísima. Ahora se
    elige un local o un perfil y solo sale ese pedazo; si se conoce el
    nombre, se escribe y se busca en todos. Los mecánicos y lavadores
@@ -6153,40 +6152,44 @@ function cargarUsuarios(){
   else if(typeof cargarSedesTodas==='function')cargarSedesTodas(fin);
   else fin();
 }
-function usrPorCambia(){
-  USR_POR=$('usrPor').value; USR_GRUPO=null; USR_ABIERTO=null;
+function usrFiltroCambia(){
+  USR_LOC=$('usrLocSel').value; USR_PER=$('usrPerSel').value; USR_ABIERTO=null;
   usrPintar();
 }
-function usrGrupoCambia(){ USR_GRUPO=$('usrGrupo').value; USR_ABIERTO=null; usrPintar() }
-/* Arma el combo de locales o perfiles con cuántos hay en cada uno. */
+/* Local y perfil se combinan; los dos arrancan en "Todos". Cada combo
+   cuenta cuántos hay con lo elegido en el otro. */
+function usrPasa(e,loc,per){
+  return (!loc||usrLoc(e).k===loc)&&(!per||e.rol===per);
+}
 function usrOpciones(){
-  var sel=$('usrGrupo'); if(!sel)return;
-  $('usrGrupoLbl').textContent=(USR_POR==='perfil')?'Perfil':'Local';
-  var cnt={},ops=[];
+  var sl=$('usrLocSel'),sp=$('usrPerSel'); if(!sl||!sp)return;
+  var cl={},cp={},tl=0,tp=0,locs=[],pers=[];
   USUARIOS_LISTA.forEach(function(e){
-    var k=(USR_POR==='perfil')?e.rol:usrLoc(e).k;
-    cnt[k]=(cnt[k]||0)+1;
+    var k=usrLoc(e).k;
+    if(usrPasa(e,'',USR_PER)){cl[k]=(cl[k]||0)+1;tl++}
+    if(usrPasa(e,USR_LOC,'')){cp[e.rol]=(cp[e.rol]||0)+1;tp++}
   });
-  if(USR_POR==='perfil'){
-    USR_PERFILES.forEach(function(r){ ops.push({k:r,t:usrPerfilT(r)}) });
-    Object.keys(cnt).forEach(function(r){ if(USR_PERFILES.indexOf(r)<0)ops.push({k:r,t:usrPerfilT(r)}) });
-  }else{
-    (SEDES_TODAS||[]).forEach(function(x){ ops.push({k:'s'+x.id,t:x.nombre}) });
-    USUARIOS_LISTA.forEach(function(e){
-      var L=usrLoc(e);
-      if(L.k!=='SIN'&&!ops.some(function(o){return o.k===L.k}))ops.push({k:L.k,t:L.t});
-    });
-    ops.push({k:'SIN',t:'Sin local'});
+  (SEDES_TODAS||[]).forEach(function(x){ locs.push({k:'s'+x.id,t:x.nombre}) });
+  USUARIOS_LISTA.forEach(function(e){
+    var L=usrLoc(e);
+    if(L.k!=='SIN'&&!locs.some(function(o){return o.k===L.k}))locs.push({k:L.k,t:L.t});
+  });
+  locs.push({k:'SIN',t:'Sin local'});
+  USR_PERFILES.forEach(function(r){ pers.push({k:r,t:usrPerfilT(r)}) });
+  USUARIOS_LISTA.forEach(function(e){
+    if(!pers.some(function(o){return o.k===e.rol}))pers.push({k:e.rol,t:usrPerfilT(e.rol)});
+  });
+  if(USR_LOC&&!locs.some(function(o){return o.k===USR_LOC}))USR_LOC='';
+  if(USR_PER&&!pers.some(function(o){return o.k===USR_PER}))USR_PER='';
+  function pinta(sel,ops,cnt,tot,val){
+    sel.innerHTML='<option value="">Todos ('+tot+')</option>'+ops.map(function(o){
+      return '<option value="'+escAtr(o.k)+'"'+(o.k===val?' selected':'')+'>'+
+        esc(o.t)+' ('+(cnt[o.k]||0)+')</option>';
+    }).join('');
+    sel.value=val;
   }
-  if(USR_GRUPO===null||!ops.some(function(o){return o.k===USR_GRUPO})){
-    var pref=(USR_POR==='local')?'s'+SEDE_ACTIVA:'jefe_taller';
-    USR_GRUPO=ops.some(function(o){return o.k===pref&&cnt[o.k]})?pref:
-      ((ops.filter(function(o){return cnt[o.k]})[0]||ops[0]||{}).k||'');
-  }
-  sel.innerHTML=ops.map(function(o){
-    return '<option value="'+escAtr(o.k)+'"'+(o.k===USR_GRUPO?' selected':'')+'>'+
-      esc(o.t)+' ('+(cnt[o.k]||0)+')</option>';
-  }).join('');
+  pinta(sl,locs,cl,tl,USR_LOC);
+  pinta(sp,pers,cp,tp,USR_PER);
 }
 function usrFilaHTML(e,i){
   var ab=(USR_ABIERTO===e.clave), L=usrLoc(e);
@@ -6230,31 +6233,31 @@ function usrPintar(){
   var q=mmLlano(($('usrBusca')||{}).value||''), res=$('usrResumen');
   var idx=USUARIOS_LISTA.map(function(e,i){return i});
   var ordenPerfil=function(r){var p=USR_PERFILES.indexOf(r);return p<0?99:p};
-  if(q){
-    idx=idx.filter(function(i){
-      var e=USUARIOS_LISTA[i];
-      return mmLlano(e.nombre).indexOf(q)>-1||mmLlano(e.usuario).indexOf(q)>-1;
-    });
-    if(res)res.innerHTML='<b>'+idx.length+'</b> resultado'+(idx.length===1?'':'s')+
-      ' en todos los locales y perfiles';
-  }else{
-    idx=idx.filter(function(i){
-      var e=USUARIOS_LISTA[i];
-      return (USR_POR==='perfil'?e.rol:usrLoc(e).k)===USR_GRUPO;
-    });
-    var tg=($('usrGrupo').selectedOptions[0]||{}).textContent||'';
-    if(res)res.innerHTML='<b>'+idx.length+'</b> en '+esc(tg.replace(/ \(\d+\)$/,''))+
-      (USR_GRUPO==='SIN'?' · asígnales su local para que salgan en el combo de la orden':'');
+  idx=idx.filter(function(i){
+    var e=USUARIOS_LISTA[i];
+    if(!usrPasa(e,USR_LOC,USR_PER))return false;
+    return !q||mmLlano(e.nombre).indexOf(q)>-1||mmLlano(e.usuario).indexOf(q)>-1;
+  });
+  if(res){
+    var tx=function(id){var o=$(id).selectedOptions[0];return o?o.textContent.replace(/ \(\d+\)$/,''):''};
+    var parte=[];
+    if(USR_LOC)parte.push(tx('usrLocSel'));
+    if(USR_PER)parte.push(tx('usrPerSel'));
+    if(q)parte.push('“'+(($('usrBusca')||{}).value||'').trim()+'”');
+    res.innerHTML='<b>'+idx.length+'</b> '+(idx.length===1?'persona':'personas')+
+      (parte.length?' · '+esc(parte.join(' · ')):' · todos los locales y perfiles')+
+      (USR_LOC==='SIN'&&idx.length?' · asígnales su local para que salgan en el combo de la orden':'');
   }
   idx.sort(function(a,b){
     var x=USUARIOS_LISTA[a],y=USUARIOS_LISTA[b];
-    var d=(USR_POR==='perfil'&&!q)?usrLoc(x).t.localeCompare(usrLoc(y).t,'es')
-                                  :ordenPerfil(x.rol)-ordenPerfil(y.rol);
-    return d||String(x.nombre).localeCompare(String(y.nombre),'es',{sensitivity:'base'});
+    var lx=usrLoc(x),ly=usrLoc(y);
+    var d=USR_LOC?0:((lx.k==='SIN')-(ly.k==='SIN'))||lx.t.localeCompare(ly.t,'es');
+    return d||ordenPerfil(x.rol)-ordenPerfil(y.rol)||
+      String(x.nombre).localeCompare(String(y.nombre),'es',{sensitivity:'base'});
   });
   z.innerHTML=idx.length
     ? idx.map(function(i){return usrFilaHTML(USUARIOS_LISTA[i],i)}).join('')
-    : '<div class="hint">'+(q?'Nadie con ese nombre.':'Nadie en este grupo.')+'</div>';
+    : '<div class="hint">'+(q?'Nadie con ese nombre en este filtro.':'Nadie con esta combinación.')+'</div>';
 }
 /* Un mecánico sin local no sale en el combo de ninguna orden: el
    combo trae solo a los del local de la orden. */
@@ -14881,7 +14884,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=243;
+var APP_VER=244;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
