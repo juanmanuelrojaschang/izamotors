@@ -1,4 +1,4 @@
-<!--IZAV:242-->
+<!--IZAV:243-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -1659,20 +1659,26 @@ tr.sel td{background:var(--rojo-cl)}
   </div>
 </section>
 <section class="vista" id="v-usuarios">
-  <div class="card">
-    <h3>👥 Usuarios y permisos</h3>
+  <div class="modo" style="margin-bottom:12px">
+    <button id="usrSubB" class="on" onclick="usrSub('buscar')">🔎 Buscar</button>
+    <button id="usrSubC" onclick="usrSub('crear')">➕ Crear</button>
+  </div>
+  <div class="card" id="usrBuscarCard">
+    <h3>👥 Buscar usuarios</h3>
+    <div class="hint" style="margin:0 0 10px">Elige un local o un perfil para ver la lista, o escribe el nombre.
+      Incluye a los mecánicos y lavadores.</div>
+    <div class="grid g3">
+      <div><label>Ver por</label><select id="usrPor" onchange="usrPorCambia()">
+        <option value="local">Local</option><option value="perfil">Perfil</option></select></div>
+      <div><label id="usrGrupoLbl">Local</label><select id="usrGrupo" onchange="usrGrupoCambia()"></select></div>
+      <div><label>Buscar por nombre</label><input id="usrBusca" placeholder="Nombre, usuario o código" oninput="usrPintar()"></div>
+    </div>
+    <div id="usrResumen" class="hint" style="margin:12px 0 8px"></div>
     <div id="usrTabla"></div>
   </div>
-  <div class="card">
-    <h3>🔧 Mecánicos y lavadores</h3>
-    <div class="hint" style="margin:0 0 10px">
-      No entran al sistema. Son los que salen en el combo de la orden y
-      en el ranking. Quitar uno no borra su historial.</div>
-    <div id="mecTabla"></div>
-  </div>
-  <div class="card">
+  <div class="card oculto" id="usrCrearCard">
     <h3 id="usrFormTit">Crear usuario</h3>
-    <div class="hint" id="usrFormSub" style="margin:0 0 10px">Toca una fila de arriba para editarla.</div>
+    <div class="hint" id="usrFormSub" style="margin:0 0 10px">Para editar a alguien, búscalo en Buscar y toca Editar.</div>
     <div class="grid g3">
       <div><label>Usuario (sin espacios)</label><input id="nuUsuario" placeholder="jperez"></div>
       <div><label>Nombre completo</label><input id="nuNombre" placeholder="Juan Pérez"></div>
@@ -1704,7 +1710,7 @@ tr.sel td{background:var(--rojo-cl)}
       <div style="min-width:170px"><label>Tu PIN</label><input id="nuAdminPin" type="password" maxlength="6" inputmode="numeric"></div>
       <div style="flex:0 0 auto;align-self:flex-end"><button class="btn chico" id="usrGuardar" onclick="guardarUsuario()">Guardar usuario</button></div>
       <div id="usrCancelaCaja" style="flex:0 0 auto;align-self:flex-end;display:none">
-        <button class="btn chico sec" onclick="usrNuevo()">Cancelar edición</button></div>
+        <button class="btn chico sec" onclick="usrNuevo();usrSub('buscar')">Cancelar edición</button></div>
     </div>
     <div id="usrMsg" style="margin-top:12px"></div>
   </div>
@@ -2535,7 +2541,7 @@ function ir(v,atras){
 
   window.scrollTo(0,0);
   try{pintarAtras()}catch(e){}
-  if(v==='recepcion')segEntrada();if(v==='bitacora'){cargarAuditoria();if(BIT_TAB==='anul')bitTab('anul');}if(v==='usuarios'){cargarUsuarios();mecPlantillaCargar();}if(v==='ventanilla')pintarVentanilla();if(v==='asesor')pintarAsesor();if(v==='caja')pintarCaja();if(v==='taller')abrirTaller();if(v==='tienda')abrirTienda();if(v==='productividad')abrirProductividad();if(v==='rankings')abrirRankings();if(v==='hoja')abrirHoja();if(v==='cliente')clienteEntrada();if(v==='importar')impRender();
+  if(v==='recepcion')segEntrada();if(v==='bitacora'){cargarAuditoria();if(BIT_TAB==='anul')bitTab('anul');}if(v==='usuarios'){cargarUsuarios();}if(v==='ventanilla')pintarVentanilla();if(v==='asesor')pintarAsesor();if(v==='caja')pintarCaja();if(v==='taller')abrirTaller();if(v==='tienda')abrirTienda();if(v==='productividad')abrirProductividad();if(v==='rankings')abrirRankings();if(v==='hoja')abrirHoja();if(v==='cliente')clienteEntrada();if(v==='importar')impRender();
 }
 function $(i){return document.getElementById(i)}
 function S(n){return 'S/ '+Number(n||0).toLocaleString('es-PE',{maximumFractionDigits:0})}
@@ -6081,42 +6087,193 @@ function bdAgregarAuto(clienteId){
 /* ============================================================
    USUARIOS Y PERMISOS
    ============================================================ */
-var USUARIOS_LISTA=[], USR_EDITANDO=null, USR_ABIERTO=null;
+var USUARIOS_LISTA=[], USR_EDITANDO=null, USR_ABIERTO=null,
+    USR_POR='local', USR_GRUPO=null, USR_CARGADO=false;
+/* La lista completa en una sola columna era larguísima. Ahora se
+   elige un local o un perfil y solo sale ese pedazo; si se conoce el
+   nombre, se escribe y se busca en todos. Los mecánicos y lavadores
+   entran en la misma lista, porque también tienen local. */
+var USR_PERFILES=['admin_general','admin_local','jefe_taller','ventanilla','asesor','caja','MECANICO','LAVADOR'];
+function usrSub(k){
+  var b=(k!=='crear');
+  $('usrBuscarCard').classList.toggle('oculto',!b);
+  $('usrCrearCard').classList.toggle('oculto',b);
+  $('usrSubB').classList.toggle('on',b);
+  $('usrSubC').classList.toggle('on',!b);
+  if(b)usrPintar();
+}
+function usrPerfilT(r){
+  return r==='MECANICO'?'Mecánico':r==='LAVADOR'?'Lavador':((ROLES[r]||{}).t||r||'Sin perfil');
+}
+/* El local de cada uno. listar_usuarios a veces trae el id y a veces
+   solo el nombre; sin ninguno de los dos, la persona queda "Sin local". */
+function usrLoc(e){
+  var L=SEDES_TODAS||[], x=null;
+  if(e.sid!==null&&e.sid!==undefined&&e.sid!=='')
+    x=L.filter(function(z){return String(z.id)===String(e.sid)})[0]||{id:e.sid,nombre:e.sedeTxt||('Local '+e.sid)};
+  else if(e.sedeTxt)
+    x=L.filter(function(z){return z.nombre===e.sedeTxt})[0]||{id:null,nombre:e.sedeTxt};
+  if(!x)return {k:'SIN',t:'Sin local',id:null};
+  return {k:(x.id!==null&&x.id!==undefined)?'s'+x.id:'n'+x.nombre,t:x.nombre,id:x.id};
+}
 function usrDesplegar(i){
-  var u=USUARIOS_LISTA[i]; if(!u)return;
-  USR_ABIERTO=(USR_ABIERTO===u.usuario)?null:u.usuario;
-  cargarUsuarios();
+  var e=USUARIOS_LISTA[i]; if(!e)return;
+  USR_ABIERTO=(USR_ABIERTO===e.clave)?null:e.clave;
+  usrPintar();
 }
 function cargarUsuarios(){
   if(!sb)return;
   usrLlenarSedes();
+  var z=$('usrTabla');
+  if(z&&!USR_CARGADO)z.innerHTML='<div class="hint">Cargando…</div>';
+  var n=0,us=[],ms=[],err='';
+  function fin(){
+    if(++n<3)return;
+    var l=[];
+    us.forEach(function(u){
+      l.push({clave:'u:'+u.usuario,tipo:'u',usuario:u.usuario,nombre:u.nombre||u.usuario,
+        rol:u.rol,sid:(u.sede_id!==undefined?u.sede_id:null),sedeTxt:u.sede||'',
+        activo:!!u.activo,src:u});
+    });
+    ms.forEach(function(m){
+      l.push({clave:'m:'+m.id,tipo:'m',mid:m.id,usuario:m.codigo,nombre:m.nombre||m.codigo,
+        rol:(m.tipo==='LAVADOR'?'LAVADOR':'MECANICO'),sid:m.sede_id,sedeTxt:'',
+        activo:true,doc:m.doc||'',src:m});
+    });
+    USUARIOS_LISTA=l; MEC_PLANTILLA=ms; USR_CARGADO=true;
+    if(err&&z){z.innerHTML='<div class="aviso rojo">No pude leer los usuarios: '+esc(err)+'</div>';return}
+    usrPintar();
+  }
   sb.rpc('listar_usuarios').then(function(r){
-    var d=r.data||[];
-    USUARIOS_LISTA=d;
-    /* En el celular una tabla de seis columnas obliga a arrastrar de
-       lado. Cada persona ocupa una fila corta y se despliega al tocarla. */
-    $('usrTabla').innerHTML=d.map(function(u,i){
-      var abierta=(USR_ABIERTO===u.usuario);
-      return '<div class="usrFila'+(abierta?' abierta':'')+
-        (USR_EDITANDO===u.usuario?' enEdicion':'')+'">'+
-        '<div class="usrCab" onclick="usrDesplegar('+i+')">'+
-          '<span class="pin '+(u.activo?'ok':'no')+'"></span>'+
-          '<span class="txt"><b>'+esc(u.nombre)+'</b>'+
-            '<i>'+esc(((ROLES[u.rol]||{}).t||u.rol)+' · '+(u.sede||''))+'</i></span>'+
-          '<span class="fl">'+(abierta?'▴':'▾')+'</span>'+
-        '</div>'+
-        (abierta?'<div class="usrDet">'+
-          '<div><span>Usuario</span><b>'+esc(u.usuario)+'</b></div>'+
-          '<div><span>Perfil</span><b>'+esc((ROLES[u.rol]||{}).t||u.rol)+'</b></div>'+
-          '<div><span>Local</span><b>'+esc(u.sede||'—')+'</b></div>'+
-          '<div><span>Estado</span>'+(u.activo
-              ?'<span class="eti e4">Activo</span>'
-              :'<span class="eti e1">Inactivo</span>')+'</div>'+
-          '<button class="btn chico sec" onclick="usrEditar('+i+')">Editar</button>'+
-        '</div>':'')+
-      '</div>';
-    }).join('');
+    if(r.error)err=r.error.message; us=r.data||[]; fin();
+  },function(){err='sin conexión';fin()});
+  sb.from('mecanicos').select('id,codigo,nombre,doc,tipo,sede_id').eq('activo',true)
+    .order('codigo').limit(1000).then(function(r){ ms=r.data||[]; fin() },function(){fin()});
+  if(SEDES_TODAS&&SEDES_TODAS.length)fin();
+  else if(typeof cargarSedesTodas==='function')cargarSedesTodas(fin);
+  else fin();
+}
+function usrPorCambia(){
+  USR_POR=$('usrPor').value; USR_GRUPO=null; USR_ABIERTO=null;
+  usrPintar();
+}
+function usrGrupoCambia(){ USR_GRUPO=$('usrGrupo').value; USR_ABIERTO=null; usrPintar() }
+/* Arma el combo de locales o perfiles con cuántos hay en cada uno. */
+function usrOpciones(){
+  var sel=$('usrGrupo'); if(!sel)return;
+  $('usrGrupoLbl').textContent=(USR_POR==='perfil')?'Perfil':'Local';
+  var cnt={},ops=[];
+  USUARIOS_LISTA.forEach(function(e){
+    var k=(USR_POR==='perfil')?e.rol:usrLoc(e).k;
+    cnt[k]=(cnt[k]||0)+1;
   });
+  if(USR_POR==='perfil'){
+    USR_PERFILES.forEach(function(r){ ops.push({k:r,t:usrPerfilT(r)}) });
+    Object.keys(cnt).forEach(function(r){ if(USR_PERFILES.indexOf(r)<0)ops.push({k:r,t:usrPerfilT(r)}) });
+  }else{
+    (SEDES_TODAS||[]).forEach(function(x){ ops.push({k:'s'+x.id,t:x.nombre}) });
+    USUARIOS_LISTA.forEach(function(e){
+      var L=usrLoc(e);
+      if(L.k!=='SIN'&&!ops.some(function(o){return o.k===L.k}))ops.push({k:L.k,t:L.t});
+    });
+    ops.push({k:'SIN',t:'Sin local'});
+  }
+  if(USR_GRUPO===null||!ops.some(function(o){return o.k===USR_GRUPO})){
+    var pref=(USR_POR==='local')?'s'+SEDE_ACTIVA:'jefe_taller';
+    USR_GRUPO=ops.some(function(o){return o.k===pref&&cnt[o.k]})?pref:
+      ((ops.filter(function(o){return cnt[o.k]})[0]||ops[0]||{}).k||'');
+  }
+  sel.innerHTML=ops.map(function(o){
+    return '<option value="'+escAtr(o.k)+'"'+(o.k===USR_GRUPO?' selected':'')+'>'+
+      esc(o.t)+' ('+(cnt[o.k]||0)+')</option>';
+  }).join('');
+}
+function usrFilaHTML(e,i){
+  var ab=(USR_ABIERTO===e.clave), L=usrLoc(e);
+  var det='';
+  if(ab&&e.tipo==='u'){
+    det='<div class="usrDet">'+
+      '<div><span>Usuario</span><b>'+esc(e.usuario)+'</b></div>'+
+      '<div><span>Perfil</span><b>'+esc(usrPerfilT(e.rol))+'</b></div>'+
+      '<div><span>Local</span><b>'+esc(L.t)+'</b></div>'+
+      '<div><span>Estado</span>'+(e.activo
+          ?'<span class="eti e4">Activo</span>'
+          :'<span class="eti e1">Inactivo</span>')+'</div>'+
+      '<button class="btn chico sec" onclick="usrEditar('+i+')">Editar</button>'+
+    '</div>';
+  }else if(ab){
+    det='<div class="usrDet">'+
+      '<div><span>Código</span><b>'+esc(e.usuario)+'</b></div>'+
+      '<div><span>Tipo</span><b>'+esc(usrPerfilT(e.rol))+'</b></div>'+
+      (e.doc?'<div><span>Documento</span><b>'+esc(e.doc)+'</b></div>':'')+
+      '<div><span>Local</span><select id="usrMecSede'+i+'" style="max-width:60%">'+
+        (L.id===null?'<option value="">— Sin local —</option>':'')+
+        (SEDES_TODAS||[]).map(function(x){
+          return '<option value="'+x.id+'"'+(String(x.id)===String(L.id)?' selected':'')+'>'+esc(x.nombre)+'</option>';
+        }).join('')+'</select></div>'+
+      '<button class="btn chico" onclick="usrMecLocal('+i+')">Guardar local</button>'+
+      '<button class="btn chico sec" style="color:var(--rojo)" onclick="mecQuitar('+e.mid+')">Quitar de la lista</button>'+
+    '</div>';
+  }
+  return '<div class="usrFila'+(ab?' abierta':'')+
+      (e.tipo==='u'&&USR_EDITANDO===e.usuario?' enEdicion':'')+'">'+
+    '<div class="usrCab" onclick="usrDesplegar('+i+')">'+
+      '<span class="pin '+(e.activo?'ok':'no')+'"></span>'+
+      '<span class="txt"><b>'+esc(e.nombre)+'</b>'+
+        '<i>'+esc(usrPerfilT(e.rol)+' · '+L.t+(e.tipo==='m'?' · '+e.usuario:''))+'</i></span>'+
+      '<span class="fl">'+(ab?'▴':'▾')+'</span>'+
+    '</div>'+det+'</div>';
+}
+function usrPintar(){
+  var z=$('usrTabla'); if(!z||!USR_CARGADO)return;
+  usrOpciones();
+  var q=mmLlano(($('usrBusca')||{}).value||''), res=$('usrResumen');
+  var idx=USUARIOS_LISTA.map(function(e,i){return i});
+  var ordenPerfil=function(r){var p=USR_PERFILES.indexOf(r);return p<0?99:p};
+  if(q){
+    idx=idx.filter(function(i){
+      var e=USUARIOS_LISTA[i];
+      return mmLlano(e.nombre).indexOf(q)>-1||mmLlano(e.usuario).indexOf(q)>-1;
+    });
+    if(res)res.innerHTML='<b>'+idx.length+'</b> resultado'+(idx.length===1?'':'s')+
+      ' en todos los locales y perfiles';
+  }else{
+    idx=idx.filter(function(i){
+      var e=USUARIOS_LISTA[i];
+      return (USR_POR==='perfil'?e.rol:usrLoc(e).k)===USR_GRUPO;
+    });
+    var tg=($('usrGrupo').selectedOptions[0]||{}).textContent||'';
+    if(res)res.innerHTML='<b>'+idx.length+'</b> en '+esc(tg.replace(/ \(\d+\)$/,''))+
+      (USR_GRUPO==='SIN'?' · asígnales su local para que salgan en el combo de la orden':'');
+  }
+  idx.sort(function(a,b){
+    var x=USUARIOS_LISTA[a],y=USUARIOS_LISTA[b];
+    var d=(USR_POR==='perfil'&&!q)?usrLoc(x).t.localeCompare(usrLoc(y).t,'es')
+                                  :ordenPerfil(x.rol)-ordenPerfil(y.rol);
+    return d||String(x.nombre).localeCompare(String(y.nombre),'es',{sensitivity:'base'});
+  });
+  z.innerHTML=idx.length
+    ? idx.map(function(i){return usrFilaHTML(USUARIOS_LISTA[i],i)}).join('')
+    : '<div class="hint">'+(q?'Nadie con ese nombre.':'Nadie en este grupo.')+'</div>';
+}
+/* Un mecánico sin local no sale en el combo de ninguna orden: el
+   combo trae solo a los del local de la orden. */
+function usrMecLocal(i){
+  var e=USUARIOS_LISTA[i]; if(!e||e.tipo!=='m')return;
+  var v=Number((($('usrMecSede'+i)||{}).value)||0);
+  if(!v){aviso('Elige el local.');return}
+  sb.from('mecanicos').select('id,nombre').eq('activo',true).eq('sede_id',v)
+    .eq('codigo',e.usuario).neq('id',e.mid).limit(1).then(function(r){
+      var ya=(r.data||[])[0];
+      if(ya){aviso('El código '+e.usuario+' ya es de '+ya.nombre+' en ese local. Cambia el código primero.');return}
+      sb.from('mecanicos').update({sede_id:v}).eq('id',e.mid).then(function(r2){
+        if(r2&&r2.error){aviso('No se pudo cambiar: '+r2.error.message);return}
+        try{ auditar('EDITA_USUARIO','mecanico',e.usuario,'Local → '+sedeNombrePorId(v)+' · '+e.nombre) }catch(x){}
+        MECS=[];MECS_SEDE=null;MECS_TOTAL=-1;
+        conex(e.nombre+' quedó en '+sedeNombrePorId(v));
+        cargarUsuarios();
+      },function(){aviso('Sin conexión: no se guardó.')});
+    },function(){aviso('Sin conexión: no se guardó.')});
 }
 /* El desplegable traía dos locales escritos a mano: con cinco en
    operación no se podía dar de alta a nadie en los otros tres. */
@@ -6134,7 +6291,9 @@ function usrLlenarSedes(){
     cargarSedesTodas(function(){ if(SEDES_TODAS&&SEDES_TODAS.length)pintar(SEDES_TODAS) });
 }
 function usrEditar(i){
-  var u=USUARIOS_LISTA[i]; if(!u)return;
+  var e=USUARIOS_LISTA[i]; if(!e||e.tipo!=='u')return;
+  var u=e.src;
+  usrSub('crear');
   USR_EDITANDO=u.usuario;
   usrLlenarSedes();
   $('nuUsuario').value=u.usuario; $('nuUsuario').disabled=true;
@@ -6167,7 +6326,7 @@ function usrNuevo(){
   $('nuActivoCaja').style.display='none';
   $('usrCancelaCaja').style.display='none';
   $('usrFormTit').textContent='Crear usuario';
-  $('usrFormSub').textContent='Toca Editar en una fila de arriba para modificarla.';
+  $('usrFormSub').textContent='Para editar a alguien, búscalo en Buscar y toca Editar.';
   $('usrGuardar').textContent='Guardar usuario';
   $('usrMsg').innerHTML='';
   if($('nuDoc'))$('nuDoc').value='';
@@ -6198,19 +6357,7 @@ function usrRolCambia(){
     : (USR_EDITANDO?'Guardar cambios':'Guardar usuario');
 }
 var MEC_PLANTILLA=[],MEC_TODAS=false;
-function mecPlantillaCargar(){
-  var z=$('mecTabla'); if(!z)return;
-  if(!sb){z.innerHTML='<div class="hint">Sin conexión.</div>';return}
-  z.innerHTML='<div class="hint">Cargando…</div>';
-  var q=sb.from('mecanicos').select('id,codigo,nombre,doc,tipo,sede_id,sedes(nombre)')
-    .eq('activo',true);
-  if(!MEC_TODAS)q=q.eq('sede_id',SEDE_ACTIVA);
-  q.order('tipo').order('codigo').limit(400).then(function(r){
-    if(r.error){z.innerHTML='<div class="aviso rojo">'+esc(r.error.message)+'</div>';return}
-    MEC_PLANTILLA=r.data||[];
-    mecPlantillaPintar();
-  },function(){ z.innerHTML='<div class="hint">Sin conexión.</div>' });
-}
+function mecPlantillaCargar(){ cargarUsuarios() }
 function mecPlantillaPintar(){
   var z=$('mecTabla'); if(!z)return;
   var l=MEC_PLANTILLA;
@@ -8397,11 +8544,26 @@ function guardarFlujos(){
   /* Si la orden se está creando, el estado se guardará al terminar.
      Y con la etiqueta local no hay fila que actualizar. */
   if(sb&&OT_NUM&&!OT_CREANDO&&!OT_PROV){
-    var p={estado_taller:EST_TALLER,estado_ot:EST_OT_ACT||null,prelim_rev:PRELIM_REV,tiene_prelim2:TIENE_P2};
+    /* El estado de la OT va aparte y con candado. Si caja cobraba
+       mientras el jefe tenía la orden abierta (o el celular dormido),
+       al mover el estado del taller este equipo mandaba su copia vieja
+       (DEF_APROBADA) y la OT dejaba de estar PAGADA: el tablero la daba
+       por no cobrada y al abrirla salía pagada por la hora de pago.
+       Una OT pagada o anulada ya no se pisa desde acá, y las horas de
+       pago y entrega no se vuelven a sellar en cada guardado. */
+    var p={estado_taller:EST_TALLER,prelim_rev:PRELIM_REV,tiene_prelim2:TIENE_P2};
     if(EST_OT_ACT==='PRELIM_ENVIADA')p.ot_prelim_enviada=new Date().toISOString();
     if(EST_OT_ACT==='DEF_ENVIADA')p.ot_def_enviada=new Date().toISOString();
-    if(EST_OT_ACT==='PAGADA')p.ot_pagada=new Date().toISOString();
-    if(EST_TALLER==='ENTREGADO')p.entregado_el=new Date().toISOString();
+    var numF=OT_NUM, estF=EST_OT_ACT||null, ahoraF=new Date().toISOString();
+    if(estF){
+      var qe=sb.from('ordenes').update({estado_ot:estF}).eq('numero',numF);
+      if(estF!=='PAGADA'&&estF!=='ANULADA')qe=qe.or('estado_ot.is.null,estado_ot.not.in.(PAGADA,ANULADA)');
+      qe.then(function(r){ if(r&&r.error)conex('No se pudo guardar el estado de la OT: '+r.error.message,true) },function(){});
+    }
+    if(estF==='PAGADA')
+      sb.from('ordenes').update({ot_pagada:ahoraF}).eq('numero',numF).is('ot_pagada',null).then(function(){},function(){});
+    if(EST_TALLER==='ENTREGADO')
+      sb.from('ordenes').update({entregado_el:ahoraF}).eq('numero',numF).is('entregado_el',null).then(function(){},function(){});
     /* .select() devuelve las filas afectadas: si no hay ninguna, la orden
        no existe en la base y el cambio se estaba perdiendo en silencio */
     sb.from('ordenes').update(p).eq('numero',OT_NUM).select('id').then(function(r){
@@ -9294,15 +9456,16 @@ function mecClave(v){
   var s=String(v||''),p=s.split('·');
   return mmLlano(p.length>1?p.slice(1).join('·'):s);
 }
-function cargarCargaMec(cb){
+function cargarCargaMec(cb,sid){
   if(!sb){cb&&cb();return}
+  var S=sid||SEDE_ACTIVA;
   /* Un minuto de caché: el combo se abre muchas veces seguidas y el
      número no cambia entre una y otra. */
-  if(CARGA_MEC_SEDE===SEDE_ACTIVA&&Date.now()-CARGA_MEC_T<60000){cb&&cb();return}
+  if(CARGA_MEC_SEDE===S&&Date.now()-CARGA_MEC_T<60000){cb&&cb();return}
   var q=sb.from('ordenes')
     .select('id,mecanico_nombre,estado_taller,estado_ot'+(HAY_ES_PRUEBA?',es_prueba':''))
     .in('estado_taller',['EN_DIAGNOSTICO','EN_PROCESO'])
-    .eq('sede_id',SEDE_ACTIVA).limit(600);
+    .eq('sede_id',S).limit(600);
   try{ q=sinPruebas(q) }catch(e){}
   q.then(function(r){
     var m={};
@@ -9311,7 +9474,7 @@ function cargarCargaMec(cb){
       var k=mecClave(o.mecanico_nombre);
       if(k)m[k]=(m[k]||0)+1;
     });
-    CARGA_MEC=m;CARGA_MEC_T=Date.now();CARGA_MEC_SEDE=SEDE_ACTIVA;
+    CARGA_MEC=m;CARGA_MEC_T=Date.now();CARGA_MEC_SEDE=S;
     cb&&cb();
   },function(){ cb&&cb() });
 }
@@ -9369,7 +9532,9 @@ function mecPintar(base,filtro){
   dl.innerHTML=l.length
     ? l.map(function(m,i){
         var n=cargaDe(m);
-        var loc=(MECS_OTROS&&m.sedes&&m.sedes.nombre&&m.sede_id!==SEDE_ACTIVA)
+        var loc=(MECS_SEDE==='TODOS')
+          ?' · '+esc((m.sedes&&m.sedes.nombre)||'sin local')
+          :(MECS_OTROS&&m.sedes&&m.sedes.nombre&&m.sede_id!==SEDE_ACTIVA)
           ?' · '+esc(m.sedes.nombre):'';
         return '<button type="button" class="srvOp" '+
           'onclick="mecElegir(&quot;'+base+'&quot;,'+i+')">'+
@@ -9393,7 +9558,8 @@ function mecAbrir(base){
      texto deja la lista en uno solo y no hay cómo cambiarlo. */
   if(h&&h.value&&h.value===t.value)f='';
   /* La carga se pide acá: al abrir, no al pintar la pantalla. */
-  cargarCargaMec(function(){ if(MC[base]&&MC[base].abierta)mecPintar(base,f) });
+  cargarCargaMec(function(){ if(MC[base]&&MC[base].abierta)mecPintar(base,f) },
+    (typeof MECS_SEDE==='number')?MECS_SEDE:null);
   mecPintar(base,f);
 }
 function mecCerrar(base){
@@ -9748,7 +9914,10 @@ function ptFiltro(f){
   pintarPendientes();
 }
 function ptSinMecanico(o){ return !String(o.mecanico_nombre||'').trim() }
-function ptPagada(o){ return o.estado_ot==='PAGADA' }
+/* Una OT con hora de pago está pagada aunque su estado se haya pisado
+   (pasaba antes de la v243; el paso SQL de la v243 las corrige). */
+function otPagadaBD(o){ return o.estado_ot==='PAGADA'||(!!o.ot_pagada&&o.estado_ot!=='ANULADA') }
+function ptPagada(o){ return otPagadaBD(o) }
 function ptEntregada(o){ return o.estado_taller==='ENTREGADO' }
 function ptPendMec(o){ return ptSinMecanico(o) && (!ptEntregada(o)||ptPagada(o)) }
 /* Pendiente de entregar es solo lo que está cobrado por completo: una
@@ -9799,9 +9968,9 @@ function ptCobro(o){
   var montoPend=0;
   pend.forEach(function(l){ montoPend+=(Number(l.precio_taller)||0)*(Number(l.cantidad)||1) });
   var falta=Math.max(0, Math.round((tot-cob)*100)/100);
-  return {pagada:o.estado_ot==='PAGADA', total:tot, cobrado:cob,
+  return {pagada:otPagadaBD(o), total:tot, cobrado:cob,
           falta:falta, adic:pend.length, montoAdic:montoPend,
-          limpia:(o.estado_ot==='PAGADA' && falta<=0 && pend.length===0)};
+          limpia:(otPagadaBD(o) && falta<=0 && pend.length===0)};
 }
 function ptCobroTexto(c){
   if(c.limpia)return '<span class="eti e4">OT cobrada · '+S(Math.round(c.cobrado||c.total))+'</span>';
@@ -9884,17 +10053,43 @@ function pintarPendientes(){
 /* Asignar mecánico sin entrar a la OT: en esta bandeja hay decenas de
    carros a los que solo les falta eso, y abrir cada orden para un dato
    de un toque era el motivo de que nadie lo hiciera. */
+/* Los mecánicos se traen del local de la orden, no del local de quien
+   mira: en "todos los locales", o con un usuario sin local (entra al
+   local 1 por defecto), la bandeja mostraba órdenes de otro local y el
+   combo salía vacío. Si el local de la orden no tiene a nadie, se
+   ofrecen los de todos los locales en vez de cortar ahí. */
+function mecCargarPara(sid,todos,cb){
+  if(!sb){cb&&cb();return}
+  var q=sb.from('mecanicos').select('codigo,nombre,tipo,sede_id,sedes(nombre)').eq('activo',true);
+  if(!todos)q=q.eq('sede_id',sid);
+  q.order('nombre').limit(600).then(function(r){
+    MECS=(r.data||[]).sort(function(a,b){
+      return String(a.nombre||'').localeCompare(String(b.nombre||''),'es',{sensitivity:'base'});
+    });
+    MECS_ERR=r.error?r.error.message:'';
+    MECS_SEDE=todos?'TODOS':sid;
+    cb&&cb();
+  },function(){MECS=[];MECS_ERR='sin conexión';MECS_SEDE=todos?'TODOS':sid;cb&&cb()});
+}
 function ptAsignarMec(i,luego){
   var o=PTE[i]; if(!o)return;
   var v=o.vehiculos||{};
+  var sid=o.sede_id||SEDE_ACTIVA;
   function abrir(){
-    if(!MECS.length){
-      aviso('No hay mecánicos cargados para este local. Súbelos desde Datos maestros.');
+    if(!MECS.some(function(m){return m.tipo==='MECANICO'})){
+      if(MECS_SEDE!=='TODOS'){ mecCargarPara(sid,true,function(){ cargarCargaMec(abrir,sid) }); return }
+      aviso(MECS_ERR?'No pude leer los mecánicos: '+MECS_ERR
+        :'No hay ningún mecánico activo en la lista. Créalos en Usuarios → Crear, con perfil Mecánico.');
       return;
     }
+    var nota=(MECS_SEDE==='TODOS')
+      ? '<div class="hint" style="margin:8px 0 0">'+esc(sedeNombrePorId(sid)||'Este local')+
+        ' no tiene mecánicos asignados: salen los de todos los locales. '+
+        'Asígnales su local en Usuarios → Buscar.</div>'
+      : '';
     pregunta('Asignar mecánico',
       '<b>'+esc(v.placa||'—')+'</b> · '+esc(otCorto(o.numero))+'<br>'+
-      esc([v.marca,v.modelo].filter(Boolean).join(' '))+
+      esc([v.marca,v.modelo].filter(Boolean).join(' '))+nota+
       '<div style="margin-top:12px">'+
         mecCampo('ptMecSel','MECANICO',o.mecanico_nombre||'')+'</div>',
       [{t:'Guardar',p:true,cierra:false,fn:function(){
@@ -9914,9 +10109,9 @@ function ptAsignarMec(i,luego){
         }},
        {t:'Cancelar'}]);
   }
-  function listo(){ cargarCargaMec(abrir) }
-  if(MECS.length&&MECS_SEDE===SEDE_ACTIVA)listo();
-  else cargarMecanicos(listo);
+  function listo(){ cargarCargaMec(abrir,sid) }
+  if(MECS.length&&MECS_SEDE===sid)listo();
+  else mecCargarPara(sid,false,listo);
 }
 /* Entrega rápida desde el reporte. Si algo quedó sin cobrar, el aviso
    lo dice con todas sus letras antes de soltar el carro: una vez
@@ -10202,7 +10397,7 @@ function pintarTaller(){
   if(tt)tt.textContent='Taller '+(tallerTodos()?'· todos los locales':sedeNombrePorId(sedeElegida(TALLER_SEDE)))+' · ocupación';
   var rg=rangoTaller();
   var q=sb.from('ordenes')
-    .select('id,numero,sede_id,estado_taller,estado_ot,total_taller,ingreso,mecanico_nombre,'+
+    .select('id,numero,sede_id,estado_taller,estado_ot,ot_pagada,total_taller,ingreso,mecanico_nombre,'+
             (HAY_ES_PRUEBA?'es_prueba,':'')+'vehiculos(placa,marca,modelo,anio),clientes(nombre,nivel)')
     .not('estado_taller','eq','ANULADO');
   var sid=tallerTodos()?null:sedeElegida(TALLER_SEDE);
@@ -10216,7 +10411,7 @@ function pintarTaller(){
       KAN_T=(r.data||[]).map(function(o){
         var v=o.vehiculos||{},c=o.clientes||{};
         return {id:o.id,ot:o.numero,placa:v.placa||'—',veh:[v.marca,v.modelo,v.anio].filter(Boolean).join(' '),
-          cliente:c.nombre||'—',nivel:c.nivel||'Plata',estado:o.estado_taller||'RECIBIDO',estado_ot:o.estado_ot||'',
+          cliente:c.nombre||'—',nivel:c.nivel||'Plata',estado:o.estado_taller||'RECIBIDO',estado_ot:(otPagadaBD(o)?'PAGADA':(o.estado_ot||'')),
           sede:o.sede_id,prueba:!!o.es_prueba,
           importe:Number(o.total_taller||0),tec:o.mecanico_nombre||'—',ingreso:o.ingreso,
           ingreso:o.ingreso,mins:Math.round((Date.now()-new Date(o.ingreso))/60000)};
@@ -12757,7 +12952,12 @@ function guardarDetalleBD(){
         patch.comprobante_ruc=($('gRuc')?($('gRuc').value.trim()||null):null);
         patch.diagnostico=($('sintoma')?$('sintoma').value.trim():null);
       }
+      /* El total de una OT pagada es el que se cobró: si el jefe
+         la abre después, su copia de las líneas no lo reescribe. */
+      var totT=patch.total_taller; delete patch.total_taller;
       sb.from('ordenes').update(patch).eq('id',oid).then(function(){},function(){});
+      sb.from('ordenes').update({total_taller:totT}).eq('id',oid)
+        .or('estado_ot.is.null,estado_ot.neq.PAGADA').then(function(){},function(){});
     }
   },function(){ fin() });
 }
@@ -14681,7 +14881,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=242;
+var APP_VER=243;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
