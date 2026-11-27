@@ -1,4 +1,4 @@
-<!--IZAV:239-->
+<!--IZAV:242-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -1664,25 +1664,38 @@ tr.sel td{background:var(--rojo-cl)}
     <div id="usrTabla"></div>
   </div>
   <div class="card">
+    <h3>🔧 Mecánicos y lavadores</h3>
+    <div class="hint" style="margin:0 0 10px">
+      No entran al sistema. Son los que salen en el combo de la orden y
+      en el ranking. Quitar uno no borra su historial.</div>
+    <div id="mecTabla"></div>
+  </div>
+  <div class="card">
     <h3 id="usrFormTit">Crear usuario</h3>
     <div class="hint" id="usrFormSub" style="margin:0 0 10px">Toca una fila de arriba para editarla.</div>
     <div class="grid g3">
       <div><label>Usuario (sin espacios)</label><input id="nuUsuario" placeholder="jperez"></div>
       <div><label>Nombre completo</label><input id="nuNombre" placeholder="Juan Pérez"></div>
-      <div><label>Perfil</label><select id="nuRol">
+      <div><label>Perfil</label><select id="nuRol" onchange="usrRolCambia()">
         <option value="jefe_taller">Jefe de Taller</option>
         <option value="ventanilla">Ventanilla</option>
         <option value="asesor">Asesor de Servicio</option>
         <option value="caja">Caja</option>
         <option value="admin_local">Administrador Local</option>
         <option value="admin_general">Administrador General</option>
+        <optgroup label="No entran al sistema">
+          <option value="MECANICO">Mecánico</option>
+          <option value="LAVADOR">Lavador</option>
+        </optgroup>
       </select></div>
       <div><label>Local</label><select id="nuSede"></select></div>
-      <div style="grid-column:1/-1"><div class="hint" style="margin:0">
-        Los mecánicos y lavadores no son usuarios del sistema: no entran
-        con clave. Se cargan en Configuración → Datos maestros.</div></div>
-      <div><label id="nuPinLbl">PIN (4 dígitos)</label>
+      <div style="grid-column:1/-1"><div class="hint" id="nuNota" style="margin:0">
+        Los mecánicos y lavadores no entran con clave: se les asigna un
+        código y aparecen en el combo de la orden.</div></div>
+      <div id="nuPinCaja"><label id="nuPinLbl">PIN (4 dígitos)</label>
         <input id="nuPin" maxlength="6" inputmode="numeric" placeholder="0000"></div>
+      <div id="nuDocCaja" style="display:none"><label>Documento (opcional)</label>
+        <input id="nuDoc" inputmode="numeric" placeholder="DNI"></div>
       <div id="nuActivoCaja" style="display:none"><label>Estado</label>
         <select id="nuActivo"><option value="1">Activo</option><option value="0">Inactivo</option></select></div>
     </div>
@@ -2522,7 +2535,7 @@ function ir(v,atras){
 
   window.scrollTo(0,0);
   try{pintarAtras()}catch(e){}
-  if(v==='recepcion')segEntrada();if(v==='bitacora'){cargarAuditoria();if(BIT_TAB==='anul')bitTab('anul');}if(v==='usuarios')cargarUsuarios();if(v==='ventanilla')pintarVentanilla();if(v==='asesor')pintarAsesor();if(v==='caja')pintarCaja();if(v==='taller')abrirTaller();if(v==='tienda')abrirTienda();if(v==='productividad')abrirProductividad();if(v==='rankings')abrirRankings();if(v==='hoja')abrirHoja();if(v==='cliente')clienteEntrada();if(v==='importar')impRender();
+  if(v==='recepcion')segEntrada();if(v==='bitacora'){cargarAuditoria();if(BIT_TAB==='anul')bitTab('anul');}if(v==='usuarios'){cargarUsuarios();mecPlantillaCargar();}if(v==='ventanilla')pintarVentanilla();if(v==='asesor')pintarAsesor();if(v==='caja')pintarCaja();if(v==='taller')abrirTaller();if(v==='tienda')abrirTienda();if(v==='productividad')abrirProductividad();if(v==='rankings')abrirRankings();if(v==='hoja')abrirHoja();if(v==='cliente')clienteEntrada();if(v==='importar')impRender();
 }
 function $(i){return document.getElementById(i)}
 function S(n){return 'S/ '+Number(n||0).toLocaleString('es-PE',{maximumFractionDigits:0})}
@@ -5782,7 +5795,7 @@ function bdAbrir(id){
   setTimeout(function(){var i=document.getElementById('nvDoc');if(i)i.focus()},120);
 }
 function bdGuardar(id){
-  sb.from('clientes').update({
+  var reg={
     tipo_doc:$('edTipo').value,num_doc:$('edDoc').value.trim(),
     nombres:$('edNombres').value.trim(),apellidos:$('edNom').value.trim(),
     nombre:($('edNombres').value.trim()+' '+$('edNom').value.trim()).trim(),
@@ -5790,12 +5803,17 @@ function bdGuardar(id){
     direccion:(($('edDir')&&$('edDir').value.trim())||null),
     flota_id:($('edFlota').value?Number($('edFlota').value):null),
     flota_declarada_el:($('edFlota').value?new Date().toISOString():null)
-  }).eq('id',id).then(function(r){
-    if(r.error){$('bdMsg').innerHTML='<div class="aviso rojo">'+r.error.message+'</div>';return}
-    $('bdMsg').innerHTML='<div class="aviso ok">Cliente actualizado.</div>';
-    auditar('EDITA_CLIENTE','cliente',$('edDoc').value.trim(),$('edNombres').value.trim()+' '+$('edNom').value.trim());
-    bdBuscar();
-  });
+  };
+  escribirTolerante(
+    function(d){ return sb.from('clientes').update(d).eq('id',id) },reg,
+    function(r,falto){
+      if(r.error){$('bdMsg').innerHTML='<div class="aviso rojo">'+esc(r.error.message)+'</div>';return}
+      $('bdMsg').innerHTML='<div class="aviso ok">Cliente actualizado.</div>'+avisoColumna(falto);
+      auditar('EDITA_CLIENTE','cliente',$('edDoc').value.trim(),
+        $('edNombres').value.trim()+' '+$('edNom').value.trim()+(falto?' · sin '+falto:''));
+      bdBuscar();
+    },
+    function(e){$('bdMsg').innerHTML='<div class="aviso rojo">'+esc((e&&e.message)||'No se pudo guardar.')+'</div>'});
 }
 /* Buscar y crear son dos cosas distintas: no se muestran juntas. */
 function bdModoBuscar(si){
@@ -5922,6 +5940,34 @@ function msgRed(msg,e,que){
         'nada se guardó a medias.'
       : esc((e&&e.message)||'No se pudo '+que+'.'))+'</div>';
 }
+/* La base puede ir un paso atrás de la app: un campo nuevo cuya
+   columna todavía no existe no puede frenar el registro entero de un
+   cliente en el mostrador. Se detecta cuál falta, se quita y se
+   reintenta una vez; el resto del registro entra igual. */
+function columnaQueFalta(err){
+  var t=String((err&&(err.message||err.hint))||err||'');
+  var m=t.match(/could not find the '([^']+)' column/i)
+     || t.match(/column "([a-z0-9_]+)" of relation/i);
+  return m?m[1]:'';
+}
+function escribirTolerante(hacer,datos,alTerminar,alFallar){
+  hacer(datos).then(function(r){
+    var c=(r&&r.error)?columnaQueFalta(r.error):'';
+    if(c&&datos[c]!==undefined){
+      var copia={};
+      Object.keys(datos).forEach(function(k){ if(k!==c)copia[k]=datos[k] });
+      hacer(copia).then(function(r2){ alTerminar(r2,c) },alFallar);
+      return;
+    }
+    alTerminar(r,'');
+  },alFallar);
+}
+function avisoColumna(c){
+  return c
+    ? '<div class="aviso" style="margin-top:8px">Se guardó todo menos <b>'+esc(c)+
+      '</b>: esa columna todavía no existe en la base. Avisa a sistemas.</div>'
+    : '';
+}
 function guardarClienteNuevo(volverA){
   var doc=$('nvDoc').value.trim(),tipo=$('nvTipo').value,
       nom=nombreCompleto('nv'),placa=$('nvPlaca').value.trim().toUpperCase();
@@ -5963,20 +6009,24 @@ function guardarClienteNuevo(volverA){
       guardarVehiculo(yd.id,volverA,msg);
       return;
     }
-    conRed(function(){ return sb.from('clientes').insert(reg).select().single() },
-     function(r){
+    escribirTolerante(
+     function(d){ return sb.from('clientes').insert(d).select().single() },reg,
+     function(r,falto){
       if(r.error){ msgRed(msg,r.error,'crear el cliente'); return }
       var cli=r.data;
-      auditar('CREA_CLIENTE','cliente',doc,nom);
+      auditar('CREA_CLIENTE','cliente',doc,nom+(falto?' · sin '+falto:''));
       if(cli.flota_id&&FLOTA_FOTO)subirFotoFlota(cli.id);
-      if(!placa){msg.innerHTML='<div class="aviso ok">Cliente creado.</div>';bdBuscar();return}
-      guardarVehiculo(cli.id,volverA,msg);
+      if(!placa){
+        msg.innerHTML='<div class="aviso ok">Cliente creado.</div>'+avisoColumna(falto);
+        bdBuscar();return;
+      }
+      guardarVehiculo(cli.id,volverA,msg,falto);
      },
-     function(e){ msgRed(msg,e,'crear el cliente') },msg);
+     function(e){ msgRed(msg,e,'crear el cliente') });
    },
    function(e){ msgRed(msg,e,'verificar el documento') },msg);
 }
-function guardarVehiculo(clienteId,volverA,msg){
+function guardarVehiculo(clienteId,volverA,msg,falto){
   msg=msg||document.getElementById('altaMsg')||document.getElementById('bdMsg');
   var placa=$('nvPlaca').value.trim().toUpperCase();
   var marca=$('nvMarca').value.trim(),modelo=$('nvModelo').value.trim();
@@ -6012,7 +6062,7 @@ function guardarVehiculo(clienteId,volverA,msg){
      function(r2){
       if(r2.error){ msgRed(msg,r2.error,'guardar el vehículo'); return }
       auditar('CREA_VEHICULO','vehiculo',placa,'Vinculado al cliente');
-      msg.innerHTML='<div class="aviso ok">Registrado: '+placa+'</div>';
+      msg.innerHTML='<div class="aviso ok">Registrado: '+placa+'</div>'+avisoColumna(falto);
       if(volverA==='recepcion'){ $('placa').value=placa; setTimeout(function(){buscar()},600); }
       else bdBuscar();
      },
@@ -6090,6 +6140,7 @@ function usrEditar(i){
   $('nuUsuario').value=u.usuario; $('nuUsuario').disabled=true;
   $('nuNombre').value=u.nombre||'';
   $('nuRol').value=u.rol||'jefe_taller';
+  usrRolCambia();
   /* listar_usuarios puede devolver el nombre del local y no su id */
   var sid=u.sede_id;
   if(!sid&&u.sede&&SEDES_TODAS)
@@ -6119,9 +6170,129 @@ function usrNuevo(){
   $('usrFormSub').textContent='Toca Editar en una fila de arriba para modificarla.';
   $('usrGuardar').textContent='Guardar usuario';
   $('usrMsg').innerHTML='';
+  if($('nuDoc'))$('nuDoc').value='';
+  usrRolCambia();
   cargarUsuarios();
 }
-function guardarUsuario(){ USR_EDITANDO?editarUsuario():crearUsuario() }
+/* ============ MECÁNICOS Y LAVADORES DESDE USUARIOS ============
+   No son usuarios: no tienen clave ni entran al sistema. Se dan de
+   alta con un código, salen en el combo de la orden y en el ranking.
+   Darlos de baja los desactiva; nunca se borran, porque su nombre
+   está pegado a las órdenes que ya trabajaron. */
+function usrEsPersonal(){
+  var v=($('nuRol')&&$('nuRol').value)||'';
+  return v==='MECANICO'||v==='LAVADOR';
+}
+function usrRolCambia(){
+  var pers=usrEsPersonal(), rol=$('nuRol').value;
+  /* el campo de usuario pasa a ser el código */
+  $('nuUsuario').previousElementSibling.textContent=pers?'Código':'Usuario (sin espacios)';
+  $('nuUsuario').placeholder=pers?(rol==='LAVADOR'?'LV001':'CT006'):'jperez';
+  $('nuPinCaja').style.display=pers?'none':'';
+  $('nuDocCaja').style.display=pers?'':'none';
+  $('nuNota').textContent=pers
+    ? 'No entra con clave. El código es el que verás en la orden y en el ranking: usa el mismo formato que los demás.'
+    : 'Los mecánicos y lavadores no entran con clave: se les asigna un código y aparecen en el combo de la orden.';
+  $('usrGuardar').textContent=pers
+    ? ('Guardar '+(rol==='LAVADOR'?'lavador':'mecánico'))
+    : (USR_EDITANDO?'Guardar cambios':'Guardar usuario');
+}
+var MEC_PLANTILLA=[],MEC_TODAS=false;
+function mecPlantillaCargar(){
+  var z=$('mecTabla'); if(!z)return;
+  if(!sb){z.innerHTML='<div class="hint">Sin conexión.</div>';return}
+  z.innerHTML='<div class="hint">Cargando…</div>';
+  var q=sb.from('mecanicos').select('id,codigo,nombre,doc,tipo,sede_id,sedes(nombre)')
+    .eq('activo',true);
+  if(!MEC_TODAS)q=q.eq('sede_id',SEDE_ACTIVA);
+  q.order('tipo').order('codigo').limit(400).then(function(r){
+    if(r.error){z.innerHTML='<div class="aviso rojo">'+esc(r.error.message)+'</div>';return}
+    MEC_PLANTILLA=r.data||[];
+    mecPlantillaPintar();
+  },function(){ z.innerHTML='<div class="hint">Sin conexión.</div>' });
+}
+function mecPlantillaPintar(){
+  var z=$('mecTabla'); if(!z)return;
+  var l=MEC_PLANTILLA;
+  var pie='<div class="fila" style="margin-top:10px">'+
+    (MEC_TODAS
+      ? '<button class="btn sec chico" onclick="mecPlantillaSede(false)">Ver solo este local</button>'
+      : '<button class="btn sec chico" onclick="mecPlantillaSede(true)">Ver todos los locales</button>')+
+    '</div>';
+  if(!l.length){
+    z.innerHTML='<div class="hint"><b>Sin nadie cargado'+(MEC_TODAS?'':' en este local')+'.</b> '+
+      'Créalos acá abajo eligiendo Mecánico o Lavador en el perfil.</div>'+pie;
+    return;
+  }
+  z.innerHTML='<div style="overflow-x:auto"><table class="lista">'+
+    '<tr><th>Código</th><th>Nombre</th><th>Tipo</th>'+(MEC_TODAS?'<th>Local</th>':'')+'<th></th></tr>'+
+    l.map(function(m){
+      return '<tr><td class="num" data-l="Código"><b>'+esc(m.codigo)+'</b></td>'+
+        '<td data-l="Nombre">'+esc(m.nombre)+
+          (m.doc?'<div class="hint" style="margin:0">'+esc(m.doc)+'</div>':'')+'</td>'+
+        '<td data-l="Tipo">'+(m.tipo==='LAVADOR'?'Lavador':'Mecánico')+'</td>'+
+        (MEC_TODAS?'<td data-l="Local">'+esc((m.sedes&&m.sedes.nombre)||'—')+'</td>':'')+
+        '<td><button class="btn chico sec" style="min-height:36px;padding:0 10px;color:var(--rojo)" '+
+          'onclick="mecQuitar('+m.id+')">Quitar</button></td></tr>';
+    }).join('')+'</table></div>'+pie;
+}
+function mecPlantillaSede(todas){ MEC_TODAS=!!todas; mecPlantillaCargar() }
+function mecQuitar(id){
+  var m=null;
+  MEC_PLANTILLA.forEach(function(x){ if(x.id===id)m=x });
+  if(!m)return;
+  confirmar('Quitar a <b>'+esc(m.codigo+' · '+m.nombre)+'</b> de la lista.\n\n'+
+    'Deja de salir en el combo de la orden. Su historial y su puesto en el '+
+    'ranking no se tocan.',function(){
+    sb.from('mecanicos').update({activo:false}).eq('id',id).then(function(r){
+      if(r&&r.error){ aviso('No se pudo quitar: '+r.error.message); return }
+      auditar('EDITA_USUARIO','mecanico',m.codigo,'Quitado de la lista · '+m.nombre);
+      MECS=[];MECS_SEDE=null;MECS_TOTAL=-1;   /* que el combo se entere */
+      conex(m.nombre+' quedó fuera de la lista');
+      mecPlantillaCargar();
+    },function(){ aviso('No se pudo quitar.') });
+  },'Quitar');
+}
+function crearPersonal(){
+  var msg=$('usrMsg');
+  var cod=$('nuUsuario').value.trim().toUpperCase(),
+      n=$('nuNombre').value.trim(),
+      doc=($('nuDoc').value||'').trim(),
+      tipo=$('nuRol').value, sede=Number($('nuSede').value);
+  if(!cod||!n){
+    msg.innerHTML='<div class="aviso rojo">Completa el código y el nombre.</div>';return;
+  }
+  if(!sede){ msg.innerHTML='<div class="aviso rojo">Elige el local.</div>';return }
+  msg.innerHTML='<div class="hint">Guardando…</div>';
+  /* Dos personas con el mismo código en el mismo local rompen el
+     ranking: una se come las órdenes de la otra. */
+  sb.from('mecanicos').select('id,nombre').eq('activo',true)
+    .eq('sede_id',sede).eq('codigo',cod).limit(1).then(function(r){
+      if(r.error){ msg.innerHTML='<div class="aviso rojo">'+esc(r.error.message)+'</div>';return }
+      var ya=(r.data||[])[0];
+      if(ya){
+        msg.innerHTML='<div class="aviso rojo">El código <b>'+esc(cod)+
+          '</b> ya es de '+esc(ya.nombre)+' en este local. Usa otro.</div>';
+        return;
+      }
+      sb.from('mecanicos').insert({codigo:cod,nombre:n,doc:doc||null,
+        tipo:tipo,sede_id:sede,activo:true}).then(function(r2){
+        if(r2&&r2.error){
+          msg.innerHTML='<div class="aviso rojo">'+esc(r2.error.message)+'</div>';return;
+        }
+        auditar('CREA_USUARIO','mecanico',cod,
+          (tipo==='LAVADOR'?'Lavador':'Mecánico')+' · '+n);
+        MECS=[];MECS_SEDE=null;MECS_TOTAL=-1;
+        msg.innerHTML='<div class="aviso ok">'+esc(n)+' quedó en la lista como '+esc(cod)+'.</div>';
+        $('nuUsuario').value='';$('nuNombre').value='';$('nuDoc').value='';
+        mecPlantillaCargar();
+      },function(){ msg.innerHTML='<div class="aviso rojo">No se pudo guardar.</div>' });
+    },function(){ msg.innerHTML='<div class="aviso rojo">No se pudo consultar.</div>' });
+}
+function guardarUsuario(){
+  if(usrEsPersonal()){ crearPersonal(); return }
+  USR_EDITANDO?editarUsuario():crearUsuario();
+}
 function editarUsuario(){
   var msg=$('usrMsg');
   var n=$('nuNombre').value.trim(), pin=$('nuPin').value.trim(),
@@ -10938,27 +11109,65 @@ function resolverSolicitud(id,anula){
     function(t){ resolverSolicitudYa(id,s,true,t) },
     {ok:'Confirmar la anulación',label:'Comentario · obligatorio'});
 }
+/* El orden importa. Antes se marcaba la solicitud como resuelta y
+   recién después se anulaba la orden, con los errores de ese segundo
+   paso descartados: si fallaba, la solicitud quedaba cerrada y la
+   orden viva. El taller la volvía a pedir y el aviso reaparecía.
+   Ahora se anula primero, se comprueba que de verdad cambió una fila,
+   y solo entonces se cierra la solicitud. */
 function resolverSolicitudYa(id,s,anula,nota){
+  if(!anula){ cerrarSolicitud(id,s,false,nota); return }
+  if(s.tipo==='ORDEN'){
+    sb.from('ordenes')
+      .update({estado:'ANULADO',estado_taller:'ANULADO',estado_ot:'ANULADA'})
+      .eq('numero',s.orden_numero).select('numero')
+      .then(function(r){
+        if(r.error){aviso('No se pudo anular la orden: '+r.error.message);return}
+        if(!(r.data||[]).length){
+          aviso('No encontré la orden '+esc(s.orden_numero)+' para anularla. '+
+                'La solicitud queda pendiente.');return;
+        }
+        cerrarSolicitud(id,s,true,nota);
+      },function(){aviso('Sin conexión. La solicitud queda pendiente.')});
+    return;
+  }
+  if(!s.linea_id){
+    aviso('La solicitud no dice qué línea anular. Revísala en la bitácora.');return;
+  }
+  sb.from('orden_detalle')
+    .update({anulada:true,anulada_el:new Date().toISOString(),
+      anulada_por:SESION.nombre,anulada_motivo:s.motivo,cobrado:false,stock_ok:false})
+    .eq('id',s.linea_id).select('id')
+    .then(function(r){
+      if(r.error){aviso('No se pudo anular la línea: '+r.error.message);return}
+      if(!(r.data||[]).length){
+        aviso('Esa línea ya no está en la orden. La solicitud queda pendiente.');return;
+      }
+      cerrarSolicitud(id,s,true,nota);
+    },function(){aviso('Sin conexión. La solicitud queda pendiente.')});
+}
+function cerrarSolicitud(id,s,anula,nota){
   var upd={estado:anula?'ANULADA':'RECHAZADA',resuelve_id:SESION.id||null,
            resuelve_nom:SESION.nombre,resuelto_el:new Date().toISOString(),
            nota_resuelve:nota||null};
-  sb.from('solicitudes_anulacion').update(upd).eq('id',id).then(function(r){
-    if(r.error){aviso('No se pudo guardar: '+r.error.message);return}
-    if(anula){
-      if(s.tipo==='ORDEN'){
-        sb.from('ordenes').update({estado:'ANULADO',estado_taller:'ANULADO',estado_ot:'ANULADA'})
-          .eq('numero',s.orden_numero).then(function(){},function(){});
-      } else if(s.linea_id){
-        sb.from('orden_detalle').update({anulada:true,anulada_el:new Date().toISOString(),
-          anulada_por:SESION.nombre,anulada_motivo:s.motivo,cobrado:false,stock_ok:false})
-          .eq('id',s.linea_id).then(function(){},function(){});
-      }
+  sb.from('solicitudes_anulacion').update(upd).eq('id',id).select('id')
+   .then(function(r){
+    if(r.error){aviso('No se pudo cerrar la solicitud: '+r.error.message);return}
+    if(!(r.data||[]).length){
+      /* Sin esto la app decía "Anulación ejecutada" y el aviso volvía
+         al siguiente refresco, sin que nadie entendiera por qué. */
+      aviso(anula
+        ? 'La orden quedó anulada, pero la solicitud no se pudo cerrar y el aviso va a volver. Avisa a sistemas.'
+        : 'No se pudo cerrar la solicitud. Puede que otro ya la haya resuelto.');
+      revisarSolicitudes();
+      return;
     }
     auditar(anula?'ANULA_PEDIDO':'RECHAZA_ANULACION','orden',s.orden_numero,
       (s.tipo==='ORDEN'?'Orden completa':'Línea: '+(s.linea_desc||''))+
       ' · pidió '+(s.pide_nom||'')+(nota?' · '+nota:''),
       s.linea_importe||null);
     conex(anula?'Anulación ejecutada':'Solicitud rechazada');
+    SOLIC_VISTAS[id]=1;
     revisarSolicitudes();
     try{ if(VENT_OT)ventAbrir(VENT_OT.id) }catch(e){}
   },function(){aviso('Sin conexión.')});
@@ -14472,7 +14681,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=239;
+var APP_VER=242;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
