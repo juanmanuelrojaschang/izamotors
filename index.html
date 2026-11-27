@@ -1,4 +1,4 @@
-<!--IZAV:244-->
+<!--IZAV:245-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -1434,7 +1434,7 @@ tr.sel td{background:var(--rojo-cl)}
 
       <!-- fase 2: presupuesto -->
       <div class="card" id="gPres" style="display:none">
-        <h3>Presupuesto del diagnóstico</h3>
+        <h3 id="gPresTit">Presupuesto del diagnóstico</h3>
         <div class="hint" id="porque" style="margin:-4px 0 14px"></div>
 
         <label>1 · Servicios del taller</label>
@@ -1488,7 +1488,7 @@ tr.sel td{background:var(--rojo-cl)}
           </div>
         </div>
 
-        <div class="fila" style="margin-top:16px">
+        <div class="fila" id="gCompFila" style="margin-top:16px">
           <div style="min-width:190px"><label>Comprobante que pide el cliente</label>
             <select id="gComprobante" onchange="cambioComprobante()">
               <option value="boleta" selected>Boleta</option>
@@ -1503,24 +1503,24 @@ tr.sel td{background:var(--rojo-cl)}
         </div>
 
         <div class="fila" style="margin-top:14px">
-          <button class="btn chico sec" onclick="imprimirPresupuesto()">🖨️ Imprimir presupuesto</button>
+          <button class="btn chico sec" id="btnImpPres" onclick="imprimirPresupuesto()">🖨️ Imprimir presupuesto</button>
         </div>
 
         <div class="dos-vias">
           <div class="via" style="background:#F0FBF3;border-color:#BFE6CE">
-            <label>A · Enviar al cliente</label>
+            <label id="viaALbl">A · Enviar al cliente</label>
             <div class="cel">
               <span class="num">+51</span>
               <input id="waNumPre" maxlength="9" inputmode="numeric" placeholder="944 255 192">
             </div>
             <div class="hint" id="preHint">El cliente aprueba desde su celular.</div>
-            <button class="btn chico" onclick="enviarPreliminar()">📤 Enviar PRELIMINAR</button>
+            <button class="btn chico" id="btnEnvPre" onclick="enviarPreliminar()">📤 Enviar PRELIMINAR</button>
           </div>
           <div class="via">
-            <label>B · Aprobar sin WhatsApp</label>
-            <div class="hint" style="margin:0">Cuando el cliente aprueba sin usar el link:
+            <label id="viaBLbl">B · Aprobar sin WhatsApp</label>
+            <div class="hint" id="viaBHint" style="margin:0">Cuando el cliente aprueba sin usar el link:
               presencialmente, por teléfono o por flota. Preguntará cómo aprobó y lo deja registrado.</div>
-            <button class="btn chico ok" onclick="continuarSinConfirmar()">✓ Aprobar OT</button>
+            <button class="btn chico ok" id="btnViaB" onclick="ES_COTIZ?cerrarCotizacion(null):continuarSinConfirmar()">✓ Aprobar OT</button>
           </div>
         </div>
 
@@ -2352,12 +2352,12 @@ var SEG_EST_CURSO=['RECIBIDO','EN_DIAGNOSTICO','POR_APROBAR','EN_PROCESO',
                    'EN_VENTANILLA','CON_ASESOR','LISTO','CANCELADO'];
 function cargarOrdenesTaller(cb){
   if(!sb){cb([],'sin conexión con la base');return}
-  sb.from('ordenes')
+  var qT=sb.from('ordenes')
     .select('id,numero,estado,estado_taller,estado_ot,ingreso,mecanico_nombre,total_taller,'+
             'vehiculos(placa,marca,modelo,anio),clientes(nombre,telefono)')
     .eq('sede_id',SEDE_ACTIVA).in('estado_taller',SEG_EST_CURSO)
-    .order('ingreso',{ascending:false}).limit(150)
-    .then(function(r){
+    .order('ingreso',{ascending:false}).limit(150);
+  sinPruebas(qT).then(function(r){
       if(r.error){cb([],r.error.message);return}
       cb((r.data||[]).map(function(o){
         var v=o.vehiculos||{},c=o.clientes||{};
@@ -2822,6 +2822,7 @@ function confirmarEntrada(){
   /* Primero se averigua si la base distingue vehículos de prueba:
      sin eso el contador incluiría las órdenes de administrador. */
   try{ detectarEsPrueba(function(){
+    try{ autoAnularViejas() }catch(e){}
     try{ ptContador() }catch(e){}
     setTimeout(function(){ try{ revisarPagadasSinMecanico() }catch(e){} },1800);
   }) }catch(e){ try{ ptContador() }catch(e2){} }
@@ -2889,6 +2890,9 @@ function restaurarSesion(){
     try{ if(DB.get(s.ot)) abrirOrden(s.ot); }catch(e){}
   }
   conex('Sesión activa · '+SESION.nombre);
+  /* al retomar la sesión también se sabe qué es prueba o cotización
+     y se limpian las OT abandonadas */
+  try{ detectarEsPrueba(function(){ try{ autoAnularViejas() }catch(e){} }) }catch(e){}
   return true;
 }
 function estadoSesion(){
@@ -2947,18 +2951,20 @@ function buscarBD(placa){
       if(r.error){conex('Error: '+r.error.message,true);return null}
       if(!r.data)return null;
       var v=r.data,c=v.clientes||{};
-      return sb.from('ordenes').select('numero,estado,ingreso,total_taller,total_cobrado,sede_id')
+      return sb.from('ordenes').select('numero,estado,ingreso,total_taller,total_cobrado,sede_id'+
+          (HAY_COTIZ?',es_cotizacion':''))
         .eq('vehiculo_id',v.id).order('ingreso',{ascending:false}).limit(5)
         .then(function(o){
           var hist=(o.data||[]).map(function(x){
             return {f:new Date(x.ingreso).toLocaleDateString('es-PE'),
-                    t:x.estado,km:'',sede:sedeNombrePorId(x.sede_id),
+                    t:x.es_cotizacion?'COTIZACIÓN':x.estado,cot:!!x.es_cotizacion,
+                    km:'',sede:sedeNombrePorId(x.sede_id),
                     m:Number(x.total_cobrado||x.total_taller||0)};
           });
           return {placa:v.placa,marca:v.marca,modelo:v.modelo,anio:v.anio,color:v.color,
             km:v.km_ultimo||0,cliente:c.nombre||'—',doc:(c.tipo_doc||'')+' '+(c.num_doc||''),
             tel:c.telefono||'',email:c.email||'',desde:c.cliente_desde?new Date(c.cliente_desde).getFullYear():'—',
-            visitas:hist.length,autos:1,puntos:c.puntos||0,nivel:c.nivel||'Bronce',
+            visitas:hist.filter(function(x){return !x.cot}).length,autos:1,puntos:c.puntos||0,nivel:c.nivel||'Bronce',
             proxKm:Math.max(0,5000-((v.km_ultimo||0)%5000)),hist:hist,
             flota_id:c.flota_id||null,flota_vence_el:c.flota_vence_el||null,
             flota_foto_url:c.flota_foto_url||null,
@@ -4557,6 +4563,7 @@ function imprimirPresupuesto(){
   var t=totalesV2(),d=datosOrden();
   var serv=LINEAS_SERV;
   var cuerpo=
+   '<div class="c"><b>'+(ES_COTIZ?'COTIZACIÓN INDICATIVA':'PRESUPUESTO DEL DIAGNÓSTICO')+'</b></div>'+
    '<div><b>'+d.num+'</b> · '+new Date().toLocaleString('es-PE',{dateStyle:'short',timeStyle:'short'})+'</div>'+
    '<div>Placa: <b>'+d.placa+'</b> · '+d.veh+'</div><div>'+d.cliente+'</div><hr>'+
    '<b>SERVICIOS</b><table>'+
@@ -4571,10 +4578,13 @@ function imprimirPresupuesto(){
    '<tr><td>Repuestos</td><td class="r">'+S(t.rp)+'</td></tr>'+
    '<tr><td>IGV 18%</td><td class="r">'+S(t.tot-t.mo-t.rp)+'</td></tr>'+
    '<tr class="tot"><td>TOTAL</td><td class="r">'+S(t.tot)+'</td></tr></table><hr>'+
-   '<div class="mini">Precios de repuestos referenciales. El monto final se confirma '+
+   (ES_COTIZ
+    ? '<div class="mini">Cotización referencial, vigente a la fecha. Los repuestos se confirman según '+
+      'disponibilidad y el precio final se fija al revisar el vehículo en el taller.</div>'
+    : '<div class="mini">Precios de repuestos referenciales. El monto final se confirma '+
    'con el asesor de servicio antes de facturar.</div>'+
    '<div class="mini" style="margin-top:6px">Comprobante: '+($('gComprobante').value||'boleta')+
-   (($('gComprobante').value==='factura'&&$('gRuc')&&$('gRuc').value)?' · RUC '+$('gRuc').value:'')+'</div>';
+   (($('gComprobante').value==='factura'&&$('gRuc')&&$('gRuc').value)?' · RUC '+$('gRuc').value:'')+'</div>');
   imprimirTicket(d.num,cuerpo);
   auditar('IMPRIME_PRESUPUESTO','orden',d.num,'Total '+S(t.tot),t.tot);
 }
@@ -5188,6 +5198,9 @@ function esRucPersona(doc){
 function docsEquivalentes(doc){
   doc=String(doc||'').replace(/\D/g,'');
   var out=doc?[doc]:[];
+  /* un DNI que empieza con 0 a veces se guardó sin el cero */
+  var sin0=doc.replace(/^0+/,'');
+  if(sin0&&sin0!==doc)out.push(sin0);
   if(esRucPersona(doc)){
     var dni=doc.slice(2,10);
     if(out.indexOf(dni)<0)out.push(dni);
@@ -5429,7 +5442,7 @@ function registrarLocalYa(d,num,veh){
     estado:'RECIBIDO',estado_taller:d.estado_taller||'RECIBIDO',estado_ot:d.estado_ot||null,
     km_ingreso:Number(d.km)||0,combustible:reg.cmb||'',
     danos:reg.danos||[],accesorios:reg.accs||[],
-    recepcion_id:SESION?SESION.id:null,es_prueba:esAdminGeneral()
+    recepcion_id:SESION?SESION.id:null,es_prueba:esPruebaYo()
   }).select('id').then(function(r){
     if(r.error){ aviso('No se pudo registrar: '+r.error.message); return }
     var viejo=d.ot;
@@ -6644,6 +6657,7 @@ function sincronizarDesdeBase(){
         if(ch){guardarOrden();renderFlujos()}
       },function(){});
       if(d.estado_taller&&d.estado_taller!==EST_TALLER){EST_TALLER=d.estado_taller;cambio=true}
+      if(d.es_cotizacion!==undefined&&!!d.es_cotizacion!==ES_COTIZ){ES_COTIZ=!!d.es_cotizacion;cambio=true}
       if((d.estado_ot||'')!==(EST_OT_ACT||'')){EST_OT_ACT=d.estado_ot||'';cambio=true}
       if(d.mecanico_nombre&&!MECANICO_OT){MECANICO_OT=d.mecanico_nombre;
         mecPoner('gMec',MECANICO_OT)}
@@ -7014,7 +7028,7 @@ function actualizarContacto(){
    });
 }
 function pintarFicha(v){
-  var gasto=v.hist.reduce(function(a,x){return a+x.m},0);
+  var gasto=v.hist.reduce(function(a,x){return a+(x.cot?0:x.m)},0);
   $('ficha').innerHTML=
    '<div id="fichaOT"></div>'+
    '<div class="recu">'+
@@ -7050,7 +7064,7 @@ function pintarFicha(v){
        '<div id="fcMsg"></div></div>'+
    '</div>'+
    '<div class="card" style="margin:12px 0 0"><label>Historial de la placa</label><table>'+'<tr><th>Fecha</th><th>Estado</th><th>Local</th><th class="der">Km</th><th class="der">Total</th></tr>'+
-     v.hist.map(function(x){return '<tr><td>'+x.f+'</td><td>'+x.t+'</td>'+
+     v.hist.map(function(x){return '<tr><td>'+x.f+'</td><td>'+(x.cot?'<span class="eti e3">Cotización</span>':x.t)+'</td>'+
        '<td>'+(x.sede||'Las Américas')+'</td>'+
        '<td class="num der">'+(x.km?x.km.toLocaleString()+' km':'')+'</td>'+
        '<td class="num der">'+S(x.m)+'</td></tr>'}).join('')+
@@ -7066,7 +7080,12 @@ function pintarFicha(v){
          '<span class="ic">⏱️</span><span class="tt">Espera en el taller</span>'+
          '<span class="sb">Express · va directo a la OT</span>'+
        '</button>'+
-     '</div></div>';
+     '</div>'+
+     '<button class="btn full modo-rec sec" style="margin-top:10px;min-height:76px" '+
+       'onclick="elegirModoRecepcion(&quot;cotiz&quot;)">'+
+       '<span class="ic">📝</span><span class="tt">Cotización indicativa</span>'+
+       '<span class="sb">Solo referencial · no entra al taller ni a caja</span>'+
+     '</button></div>';
 }
 /* ---------- modo de recepción ----------
    El cliente que espera no firma conformidad ni necesita
@@ -7074,6 +7093,22 @@ function pintarFicha(v){
    ---------------------------------------------------- */
 var MODO_REC='deja';
 function elegirModoRecepcion(m){
+  if(m==='cotiz'){
+    /* Sin la columna en la base, la cotización entraría como una OT
+       de verdad: mejor no dejar empezar. */
+    if(HAY_COTIZ!==true)HAY_COTIZ=null;
+    detectarCotiz(function(){
+      if(!HAY_COTIZ){
+        aviso('Para usar la cotización indicativa falta correr el paso SQL de la versión 245 en Supabase.',
+              'Falta un paso en la base');
+        return;
+      }
+      MODO_REC='cotiz';
+      auditar('MODO_RECEPCION','orden',(ACTUAL&&ACTUAL.placa)||'','Cotización indicativa');
+      recibir();
+    });
+    return;
+  }
   MODO_REC=m;
   auditar('MODO_RECEPCION','orden',(ACTUAL&&ACTUAL.placa)||'',
     'Cliente '+(m==='espera'?'espera en taller':'deja el auto'));
@@ -7083,6 +7118,86 @@ function elegirModoRecepcion(m){
   recibir();
 }
 function esExpress(){return MODO_REC==='espera'}
+/* ============ COTIZACIÓN INDICATIVA ============
+   El cliente solo quiere saber cuánto le saldría. Se arma con el mismo
+   presupuesto de la OT, pero no ocupa el taller, no pide mecánico y no
+   pasa por ventanilla ni caja: se envía, se cierra y queda en el
+   historial del cliente como "Cotización". */
+var ES_COTIZ=false,COTIZ_ROT=null;
+function cotizRotular(on){
+  if(COTIZ_ROT===on)return;
+  COTIZ_ROT=on;
+  function tx(id,v){var e=document.getElementById(id);if(e)e.textContent=v}
+  tx('gPresTit',on?'Cotización indicativa':'Presupuesto del diagnóstico');
+  tx('btnImpPres',on?'🖨️ Imprimir cotización':'🖨️ Imprimir presupuesto');
+  tx('viaALbl',on?'A · Enviar la cotización al cliente':'A · Enviar al cliente');
+  tx('preHint',on?'Va como cotización indicativa, sin link de aprobación. Al enviarla queda cerrada.'
+                 :'El cliente aprueba desde su celular.');
+  tx('btnEnvPre',on?'📤 Enviar COTIZACIÓN':'📤 Enviar PRELIMINAR');
+  tx('viaBLbl',on?'B · Cerrar sin WhatsApp':'B · Aprobar sin WhatsApp');
+  tx('viaBHint',on?'Si se la diste impresa o en persona: queda cerrada y en el historial del cliente.'
+                  :'Cuando el cliente aprueba sin usar el link: presencialmente, por teléfono o por flota. Preguntará cómo aprobó y lo deja registrado.');
+  tx('btnViaB',on?'✓ Cerrar cotización':'✓ Aprobar OT');
+  var cf=document.getElementById('gCompFila'); if(cf)cf.style.display=on?'none':'';
+}
+function renderPanelCotiz(p){
+  var cerrada=(EST_TALLER==='ENTREGADO'||EST_TALLER==='ANULADO');
+  ['gAsig','gAvance','gEditar'].forEach(function(id){var e=$(id);if(e)e.style.display='none'});
+  $('gPres').style.display=cerrada?'none':'block';
+  if(!cerrada){ if(!SERVICIOS.length)cargarCatalogoV2(); setTimeout(pintarPresupuesto,60) }
+  var t=totalesV2();
+  p.innerHTML='<div class="card"><h3>📝 Cotización indicativa</h3>'+
+    (cerrada
+      ? '<div class="aviso ok" style="margin:0"><b>Cotización cerrada'+(t.tot?' · '+S(t.tot):'')+'.</b><br>'+
+        'Quedó en el historial del cliente. Si decide hacer el servicio, recíbelo como siempre: '+
+        'eso abre una OT nueva.</div>'
+      : '<div class="aviso info" style="margin:0">Solo referencial: no ocupa el taller, no pide mecánico '+
+        'y no pasa por ventanilla ni caja. Arma los servicios y repuestos abajo y envíala: '+
+        'al enviarla queda cerrada y en el historial del cliente.</div>')+
+  '</div>';
+}
+function enviarCotizacion(){
+  var num=($('waNumPre').value||'').replace(/\D/g,'');
+  var hint=$('preHint');
+  if(num.length<9){hint.innerHTML='<span style="color:var(--rojo)">Ingresa el celular del cliente (9 dígitos).</span>';return}
+  if(!LINEAS_SERV.length&&!LINEAS_REP.length){
+    hint.innerHTML='<span style="color:var(--rojo)">La cotización está vacía.</span>';return;
+  }
+  if(ACTUAL&&ACTUAL._cliente_id&&num!==String(ACTUAL.tel||'').replace(/\D/g,'')){
+    sb.from('clientes').update({telefono:num}).eq('id',ACTUAL._cliente_id).then(function(){},function(){});
+    if(ORD)ORD.tel=num; ACTUAL.tel=num;
+  }
+  var d=datosOrden(),t=totalesV2(),hoy=new Date().toLocaleDateString('es-PE');
+  var coment=($('sintoma').value||'').trim();
+  var texto='*IZA MOTORS* — Cotización indicativa '+(OT_NUM||d.num)+'\n'+
+    'Hola '+d.cliente+', esta es la cotización que nos pidió para su '+d.veh+' (placa '+d.placa+').\n\n'+
+    (coment?'_'+coment+'_\n\n':'')+
+    '*Servicios*\n'+(LINEAS_SERV.length?LINEAS_SERV.map(function(l){
+      return '• '+l.desc+' — '+S(l.precio)}).join('\n'):'• —')+'\n'+
+    (LINEAS_REP.length?'\n*Repuestos y accesorios (referencial)*\n'+
+      LINEAS_REP.map(function(l){return '• '+l.cant+'x '+l.desc+' — '+S(l.precio*l.cant)}).join('\n')+'\n':'')+
+    '\n*Total estimado con IGV: '+S(t.tot)+'*\n'+
+    '_Cotización referencial, vigente al '+hoy+'. Los repuestos se confirman según disponibilidad '+
+    'y el precio final se fija al revisar el vehículo en el taller._\n\n'+
+    'Para programar el servicio, responda este mensaje.';
+  /* primero se cierra, después WhatsApp: al saltar a la app el
+     navegador puede congelar la página */
+  cerrarCotizacion(num);
+  abrirWhatsApp(num,texto);
+}
+function cerrarCotizacion(num){
+  if(!LINEAS_SERV.length&&!LINEAS_REP.length){
+    aviso('La cotización está vacía: agrega al menos un servicio o repuesto.');return;
+  }
+  var t=totalesV2();
+  try{ guardarDetalleBD() }catch(e){}
+  EST_TALLER='ENTREGADO'; HITOS['T_ENTREGADO']=selloHora();
+  guardarFlujos(); guardarOrden();
+  auditar('COTIZACION','orden',OT_NUM,'Cotización indicativa '+
+    (num?'enviada a +51 '+num:'cerrada sin WhatsApp')+' · '+S(t.tot),t.tot);
+  renderFlujos();
+  conex('Cotización '+OT_NUM+' cerrada');
+}
 /* El número de WhatsApp sale SIEMPRE de la ficha del cliente. Antes el
    campo de la constancia venía con un número fijo escrito en el
    código: si nadie lo cambiaba, la constancia del cliente llegaba a
@@ -8062,7 +8177,7 @@ function pintarSugerencias(){
   var v=ACTUAL||VEH['CTS009'];
   var d=datosOrden();
   var km=Number((ACTUAL&&ACTUAL.km)||(ORD&&ORD.km)||0);
-  $('porque').innerHTML='Presupuesto de <b>'+(d.veh||d.placa)+'</b>'+
+  $('porque').innerHTML=(ES_COTIZ?'Cotización de <b>':'Presupuesto de <b>')+(d.veh||d.placa)+'</b>'+
     (km?' · <b>'+km.toLocaleString('es-PE')+' km</b>':'')+
     '. Elige los servicios y agrega los repuestos: los repuestos van con precio referencial.';
   $('sugs').innerHTML=CATALOGO.map(function(s,i){
@@ -8261,7 +8376,9 @@ function recibir(){
        cliente:v.cliente,tel:v.tel,km:kmIng,creada:Date.now()};
   if(sb&&kmIng)sb.from('vehiculos').update({km_ultimo:kmIng}).eq('placa',v.placa).then(function(){},function(){});
   $('gInfo').innerHTML=v.marca+' '+v.modelo+' · <b class="num">'+v.placa+'</b> · '+v.cliente+' · '+v.tel+
-    (esExpress()
+    (ES_COTIZ
+      ? '<br><span class="eti e3">Cotización indicativa</span> Solo referencial · no entra al taller.'
+      : esExpress()
       ? '<br><span class="eti e2">Express</span> El cliente espera en el taller.'
       : '<br>Daños: <b>'+(danosLista().length?danosLista().join(', '):'ninguno')+'</b> · Fotos: <b>'+FOTOS.length+
         '</b> · Combustible: <b>'+$('cmb').textContent+'</b>');
@@ -8272,6 +8389,7 @@ function recibir(){
      limpia ANTES de pintar el combo, que se arma con MECANICO_OT. */
   LINEAS_SERV=[];LINEAS_REP=[];SEQ_LINEA=0;
   MECANICO_OT='';LAVADOR_OT='';
+  ES_COTIZ=(MODO_REC==='cotiz');
   if($('sintoma'))$('sintoma').value='';
   pintarMecanicos('');
   /* El número lo entrega la base. Mientras tanto NADA debe escribir en
@@ -8309,7 +8427,8 @@ function recibir(){
         guardarOrden();
         sincronizarDesdeBase();
       }
-      if(!abierta){ nueva(); return }
+      /* una cotización no compite con la OT abierta de la placa */
+      if(!abierta||ES_COTIZ){ nueva(); return }
       pregunta('Esta placa ya tiene una orden abierta',
         'La placa <b>'+esc(v.placa)+'</b> está en la <b>'+esc(abierta.numero)+'</b>, '+
         'en estado <b>'+esc(NOMBRE_EST[abierta.estado_taller]||abierta.estado_taller)+'</b>.',
@@ -8325,6 +8444,11 @@ function recibir(){
   HITOS['T_RECIBIDO']=selloHora();
   setEstado('RECIBIDO','Vehículo recibido'+(esExpress()?' · cliente espera':' · constancia por WhatsApp'));
   renderFlujos();
+  if(ES_COTIZ){
+    paso(5);
+    conex('Cotización '+OT_NUM+' · arma los servicios y repuestos');
+    return;
+  }
   if(esExpress()){
     /* no hay constancia que enviar: se va derecho a la orden */
     paso(5);
@@ -8508,30 +8632,30 @@ function setOT(k,nota){
 /* ¿este vehículo ya tiene una orden sin entregar? */
 function ordenAbiertaDe(vehId,cb){
   if(!sb||!vehId){cb(null);return}
-  sb.from('ordenes').select('numero,estado_taller')
+  sinCotiz(sb.from('ordenes').select('numero,estado_taller')
     .eq('vehiculo_id',vehId)
     .in('estado_taller',['RECIBIDO','EN_DIAGNOSTICO','POR_APROBAR','EN_PROCESO',
                          'EN_VENTANILLA','CON_ASESOR','LISTO'])
-    .order('ingreso',{ascending:false}).limit(1)
+    .order('ingreso',{ascending:false}).limit(1))
     .then(function(r){ cb((r.data||[])[0]||null) },function(){ cb(null) });
 }
 function crearOrdenBD(v,kmIng){
   /* segundo cinturón: nunca con la etiqueta local */
   if(OT_PROV){ OT_CREANDO=false; return }
-  sb.from('ordenes').insert({
+  sb.from('ordenes').insert(Object.assign({
     numero:OT_NUM,sede_id:SEDE_ACTIVA,vehiculo_id:v._id,cliente_id:v._cliente_id||null,
     estado:'RECIBIDO',estado_taller:'RECIBIDO',estado_ot:null,km_ingreso:kmIng,
     combustible:$('cmb').textContent,danos:danosLista(),accesorios:accesoriosLista(),
-    recepcion_id:SESION?SESION.id:null,es_prueba:esAdminGeneral()
-  }).select('id').then(function(r){
+    recepcion_id:SESION?SESION.id:null,es_prueba:esPruebaYo()
+  },ES_COTIZ?{es_cotizacion:true}:{})).select('id').then(function(r){
     OT_CREANDO=false;
     if(r.error){
       conex('No se pudo crear la orden: '+r.error.message,true);
       return;
     }
     BORR.borrar();
-    conex('Orden '+OT_NUM+' registrada');
-    auditar('CREA_OT','orden',OT_NUM,v.placa+' · '+kmIng.toLocaleString('es-PE')+' km');
+    conex((ES_COTIZ?'Cotización ':'Orden ')+OT_NUM+' registrada');
+    auditar(ES_COTIZ?'CREA_COTIZACION':'CREA_OT','orden',OT_NUM,v.placa+' · '+kmIng.toLocaleString('es-PE')+' km');
     guardarOrden();
     guardarFlujos();   /* ahora sí: la orden ya existe */
     renderFlujos();
@@ -8612,7 +8736,7 @@ function insertarOrden(vehId,cliId){
     numero:OT_NUM,sede_id:SEDE_ACTIVA,vehiculo_id:vehId,cliente_id:cliId||null,
     estado:'RECIBIDO',estado_taller:EST_TALLER,estado_ot:EST_OT_ACT||null,
     km_ingreso:Number(ORD.km)||null,mecanico_nombre:MECANICO_OT||null,
-    total_taller:totalesV2().tot,recepcion_id:SESION?SESION.id:null,es_prueba:esAdminGeneral()
+    total_taller:totalesV2().tot,recepcion_id:SESION?SESION.id:null,es_prueba:esPruebaYo()
   }).select('id').then(function(r){
     if(r.error){conex('No se pudo crear la orden: '+r.error.message,true);return}
     conex('Orden '+OT_NUM+' creada en la base');
@@ -8630,6 +8754,9 @@ function insertarOrden(vehId,cliId){
 }
 function renderFlujos(){
   var c=document.getElementById('gFlujos');if(!c)return;
+  /* la cotización no tiene etapas de taller ni de OT */
+  c.style.display=ES_COTIZ?'none':'';
+  if(ES_COTIZ){ renderPanel(); return }
   /* el taller arranca en REGISTRO: la recepción ya está hecha al llegar acá */
   var tallerAct = EST_TALLER||'RECIBIDO';
   var otAct = EST_OT_ACT||'';
@@ -8804,6 +8931,8 @@ function renderPanel(){
   var ep=$('gPlaca'),ec=$('gCliente');
   if(ep)ep.textContent=dh.placa||'—';
   if(ec)ec.textContent=(dh.cliente||'—')+(dh.veh?' · '+dh.veh:'');
+  cotizRotular(ES_COTIZ);
+  if(ES_COTIZ){ renderPanelCotiz(p); return }
   var sel=PANEL_SEL||pasoPendiente();
   var lista=(sel.f==='taller')?F_TALLER:F_OT;
   var actual=(sel.f==='taller')?(EST_TALLER||'RECIBIDO'):EST_OT_ACT;
@@ -9773,7 +9902,7 @@ function irDiagnostico(){
    quedaba colgado era peor: cualquier guardado posterior escribía
    sobre la orden de antes. */
 function limpiarOrdenEnMemoria(){
-  OT_NUM='';ORD=null;OT_EST='';
+  OT_NUM='';ORD=null;OT_EST='';ES_COTIZ=false;
   EST_TALLER='RECIBIDO';EST_OT_ACT='';
   HITOS={};PRELIM_REV=0;TIENE_P2=false;
   EDITANDO_OT=false;AGREGANDO=false;
@@ -10164,6 +10293,40 @@ function ptAbrir(num){ if(typeof abrirOrden==='function')abrirOrden(num) }
 
 /* ---- el aviso de lo que sí se puede perder ---- */
 var AVISO_PAGADAS_VISTO=false;
+/* Una OT abierta más de 30 días sin cobrar ni entregar es un error
+   que quedó colgado. Se anula sola (no se borra: queda en la bitácora
+   y se puede rastrear). Una vez al día por equipo. */
+var AUTO_ANULA_DIAS=30;
+function autoAnularViejas(){
+  if(!sb||!SESION)return;
+  var hoy=new Date().toISOString().slice(0,10),k='iza_autoanula';
+  try{ if(localStorage.getItem(k)===hoy)return }catch(e){}
+  var corte=new Date(Date.now()-AUTO_ANULA_DIAS*86400000).toISOString();
+  var CERR='("ENTREGADO","ANULADO","CANCELADO")';
+  sb.from('ordenes').select('id,numero,estado_ot,ot_pagada,total_cobrado')
+    .lt('ingreso',corte).not('estado_taller','in',CERR).limit(500)
+    .then(function(r){
+      if(r.error)return;
+      try{ localStorage.setItem(k,hoy) }catch(e){}
+      var l=(r.data||[]).filter(function(o){
+        return o.estado_ot!=='PAGADA'&&o.estado_ot!=='ANULADA'&&!o.ot_pagada&&!(Number(o.total_cobrado)>0);
+      });
+      if(!l.length)return;
+      sb.from('ordenes').update({estado:'ANULADO',estado_taller:'ANULADO',estado_ot:'ANULADA'})
+        .in('id',l.map(function(o){return o.id}))
+        .not('estado_taller','in',CERR).is('ot_pagada',null)
+        .or('estado_ot.is.null,estado_ot.not.in.(PAGADA,ANULADA)')
+        .select('numero').then(function(r2){
+          if(r2.error)return;
+          var ns=(r2.data||[]).map(function(x){return x.numero});
+          if(!ns.length)return;
+          auditar('AUTO_ANULA','orden',ns.length===1?ns[0]:ns.length+' órdenes',
+            'Anulada'+(ns.length===1?'':'s')+' sola'+(ns.length===1?'':'s')+' por abandono (más de '+
+            AUTO_ANULA_DIAS+' días abierta'+(ns.length===1?'':'s')+'): '+ns.join(', ').slice(0,900));
+          conex(ns.length+(ns.length===1?' OT abandonada quedó anulada':' OT abandonadas quedaron anuladas'));
+        },function(){});
+    },function(){});
+}
 function revisarPagadasSinMecanico(){
   if(AVISO_PAGADAS_VISTO)return;
   if(!sb||!SESION)return;
@@ -10810,6 +10973,27 @@ function sinTildes(s){
   try{ s=s.normalize('NFD').replace(/[\u0300-\u036f]/g,'') }catch(e){}
   return s;
 }
+/* ¿Ya es cliente del taller? Con el DNI tal cual, con su RUC 10 y sin
+   ceros a la izquierda. */
+function clienteYaPorDoc(doc,cb){
+  if(!sb||!doc){cb(null);return}
+  sb.from('clientes').select('*').in('num_doc',docsEquivalentes(doc)).limit(1)
+    .then(function(r){ cb((r.data||[])[0]||null) },function(){ cb(null) });
+}
+function cliComoPadron(c){
+  return {num_doc:c.num_doc,tipo_doc:c.tipo_doc,nombre:c.razon_social||c.nombre,
+    apellidos:c.apellidos||'',nombres:c.nombres||'',telefono:c.telefono||'',
+    direccion:c.direccion||'',clase:c.razon_social?'Empresa':''};
+}
+function avisoClienteYa(c,doc){
+  var msg=document.getElementById('bdMsg')||document.getElementById('altaMsg');
+  var placa=(($('nvPlaca')||{}).value||'').trim();
+  var txt='<div class="aviso info">Este documento ya es cliente: <b>'+esc(c.nombre||'')+'</b>'+
+    (String(c.num_doc)!==String(doc)?' (está como '+esc(c.tipo_doc||'')+' '+esc(c.num_doc)+')':'')+
+    '. Se cargaron sus datos'+(placa?'; al guardar, el vehículo se agrega a su ficha.':'.')+'</div>';
+  if(msg)msg.innerHTML=txt;
+  conex('Ya es cliente: '+(c.nombre||'')+' · se cargaron sus datos');
+}
 /* Por documento: coincidencia exacta, completa todo de una */
 function padronPorDoc(doc,cb){
   if(!sb||!doc)return cb(null,'sin conexión');
@@ -10838,6 +11022,12 @@ function padronDoc(el){
   var completo=(tp&&tp.value==='RUC')?(d.length===11):(d.length===8);
   var mio=++PAD_DOC_N;
   PAD_DOC_T=setTimeout(function(){
+   /* Primero los clientes del taller y después el padrón. El padrón
+      solo tiene los históricos de Real Systems: un cliente creado acá
+      con DNI no estaba ahí, así que con RUC "jalaba" y con DNI no. */
+   clienteYaPorDoc(d,function(c){
+    if(mio!==PAD_DOC_N)return;
+    if(c){ padronAplicar(cliComoPadron(c),true); avisoClienteYa(c,d); return }
     padronPorDoc(d,function(p,err){
       if(mio!==PAD_DOC_N)return;          /* siguieron escribiendo */
       if(p){
@@ -10851,6 +11041,7 @@ function padronDoc(el){
       conex(err?'No se pudo consultar el padrón · escribe el nombre'
               :'Ese documento no está en el padrón · escribe el nombre');
     });
+   });
   },350);
 }
 /* Por nombre o apellido: sugerencias a partir de dos letras */
@@ -11100,11 +11291,12 @@ function adicDescartada(id){ return !!(ADIC_VISTAS[id]||ADIC_SESION[id]) }
 var ADIC_DIAS=7;
 function cargarAdicVent(cb){
   if(!sb){cb&&cb([]);return}
-  sb.from('ordenes')
+  detectarEsPrueba(function(){
+  sinPruebas(sb.from('ordenes')
     .select('id,numero,ingreso,estado_ot,estado_taller,'+
             'vehiculos(placa,marca,modelo),clientes(nombre)')
     .eq('sede_id',SEDE_ACTIVA)
-    .order('ingreso',{ascending:false}).limit(300)
+    .order('ingreso',{ascending:false}).limit(300))
     .then(function(r){
       var corte=Date.now()-ADIC_DIAS*86400000;
       var ords=(r.data||[]).filter(function(o){
@@ -11151,6 +11343,7 @@ function cargarAdicVent(cb){
           cb&&cb(ADIC_VENT);
         },function(){ADIC_VENT=[];cb&&cb([])});
     },function(){ADIC_VENT=[];cb&&cb([])});
+  });
 }
 /* '' si ventanilla ya no tiene nada que hacer con esa línea. */
 function faltaEnVentanilla(l){
@@ -11403,16 +11596,33 @@ function detectarRecepcion(cb){
     HAY_RECEPCION=!r.error;cb&&cb();
   },function(){ HAY_RECEPCION=false;cb&&cb() });
 }
-var HAY_ES_PRUEBA=null;
+var HAY_ES_PRUEBA=null,HAY_COTIZ=null;
+/* Lo que registra Juan Manuel son pruebas, entre con el perfil que entre. */
+var NOMBRES_PRUEBA=['JUAN MANUEL ROJAS CHANG'];
+function esPruebaYo(){
+  if(esAdminGeneral())return true;
+  var n=sinTildes((SESION&&SESION.nombre)||'').replace(/\s+/g,' ').trim();
+  return NOMBRES_PRUEBA.indexOf(n)>-1;
+}
 function detectarEsPrueba(cb){
-  if(HAY_ES_PRUEBA!==null||!sb){cb&&cb();return}
+  if(HAY_ES_PRUEBA!==null||!sb){detectarCotiz(cb);return}
   sb.from('ordenes').select('es_prueba').limit(1).then(function(r){
-    HAY_ES_PRUEBA=!r.error;detectarRecepcion(cb);
-  },function(){ HAY_ES_PRUEBA=false;detectarRecepcion(cb) });
+    HAY_ES_PRUEBA=!r.error;detectarCotiz(function(){detectarRecepcion(cb)});
+  },function(){ HAY_ES_PRUEBA=false;detectarCotiz(function(){detectarRecepcion(cb)}) });
 }
+function detectarCotiz(cb){
+  if(HAY_COTIZ!==null||!sb){cb&&cb();return}
+  sb.from('ordenes').select('es_cotizacion').limit(1).then(function(r){
+    HAY_COTIZ=!r.error;cb&&cb();
+  },function(){ HAY_COTIZ=false;cb&&cb() });
+}
+/* Fuera de la operación: las pruebas y las cotizaciones indicativas
+   no salen en tableros, bandejas, alertas ni reportes. */
 function sinPruebas(q){
-  return HAY_ES_PRUEBA?q.or('es_prueba.is.null,es_prueba.eq.false'):q;
+  if(HAY_ES_PRUEBA)q=q.or('es_prueba.is.null,es_prueba.eq.false');
+  return sinCotiz(q);
 }
+function sinCotiz(q){ return HAY_COTIZ?q.not('es_cotizacion','is',true):q }
 /* El filtro automático solo alcanza a lo que registró un administrador
    general. Las pruebas viejas, o las hechas con otro usuario, las marca
    a mano el administrador general desde la ficha. */
@@ -12521,6 +12731,7 @@ function armarWA(tipo){
     'No iniciamos ningún trabajo sin su aprobación.';
 }
 function enviarPreliminar(){
+  if(ES_COTIZ){ enviarCotizacion(); return }
   var num=($('waNumPre').value||'').replace(/\D/g,'');
   var hint=$('preHint');
   if(num.length<9){hint.innerHTML='<span style="color:var(--rojo)">Ingresa el celular del cliente (9 dígitos).</span>';return}
@@ -14884,7 +15095,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=244;
+var APP_VER=245;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
