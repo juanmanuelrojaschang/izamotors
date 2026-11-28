@@ -1,4 +1,4 @@
-<!--IZAV:244-->
+<!--IZAV:247-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -1273,6 +1273,20 @@ tr.sel td{background:var(--rojo-cl)}
           <input id="segTxt" placeholder="Placa, cliente, documento u OT" oninput="segLista()"></div>
         <div class="f-estado"><label>Etapa</label>
           <select id="segEtapa" onchange="segLista()"></select></div>
+        <div class="f-estado"><label>Mostrar</label>
+          <select id="segAbiertas" onchange="segLista()">
+            <option value="">Todas las que siguen en taller</option>
+            <option value="abiertas">Solo abiertas · sin cobrar</option>
+            <option value="cobradas">Cobradas sin entregar</option>
+          </select></div>
+        <div class="f-estado"><label>Antigüedad</label>
+          <select id="segEdad" onchange="segLista()">
+            <option value="">Todas</option>
+            <option value="3">Abiertas hace más de 3 días</option>
+            <option value="7">Abiertas hace más de 7 días</option>
+            <option value="15">Abiertas hace más de 15 días</option>
+            <option value="30">Abiertas hace más de 30 días</option>
+          </select></div>
         <div class="f-desde"><label>Desde</label>
           <input type="date" id="segDesde" onchange="segLista()"></div>
         <div class="f-hasta"><label>Hasta</label>
@@ -1748,16 +1762,21 @@ tr.sel td{background:var(--rojo-cl)}
   <div class="card">
     <h3>🤝 Asesor de servicio</h3>
     <p style="color:var(--mudo);font-size:14px;margin:0 0 12px">Recibe la OT final aprobada, ajusta ítems con el cliente y cierra el cobro.</p>
+    <div class="modo chica" id="aseTabs" style="margin-bottom:12px">
+      <button class="on" id="aseTabCola" onclick="aseVista('cola')">Por atender</button>
+      <button id="aseTabCob" onclick="aseVista('cobradas')">Cobradas</button>
+    </div>
     <div class="filtros">
       <div class="f-busca"><label>Buscar por placa, cliente u OT</label>
-        <input id="aseTxt" placeholder="Placa, cliente u OT" oninput="pintarAsesor()"></div>
+        <input id="aseTxt" placeholder="Placa, cliente u OT" oninput="aseVistaRefrescar()"></div>
       <div class="f-desde"><label>Desde</label>
-        <input type="date" id="aseDesde" onchange="pintarAsesor()"></div>
+        <input type="date" id="aseDesde" onchange="aseVistaRefrescar()"></div>
       <div class="f-hasta"><label>Hasta</label>
-        <input type="date" id="aseHasta" onchange="pintarAsesor()"></div>
+        <input type="date" id="aseHasta" onchange="aseVistaRefrescar()"></div>
       <div class="f-limpia"><button class="btn chico sec full" onclick="aseLimpiar()">Limpiar</button></div>
     </div>
     <div id="asesorLista"></div>
+    <div id="aseCobradas" class="oculto"></div>
   </div>
 </section>
 
@@ -2322,6 +2341,8 @@ function continuarSesion(){
   paso(OT_EST?5:PASO_ACTUAL);
 }
 function segFechasLimpiar(){
+  ['segEdad','segAbiertas'].forEach(function(i){
+    var e=document.getElementById(i);if(e)e.value='';});
   if($('segDesde'))$('segDesde').value='';
   if($('segHasta'))$('segHasta').value='';
   segLista();
@@ -2345,16 +2366,31 @@ function segEnRango(ms){
 var SEG_BD=[];
 var SEG_EST_CURSO=['RECIBIDO','EN_DIAGNOSTICO','POR_APROBAR','EN_PROCESO',
                    'EN_VENTANILLA','CON_ASESOR','LISTO','CANCELADO'];
+/* Las órdenes viejas que nadie cerró no se anulan solas: lo que
+   pasaba es que el listado traía las 150 más recientes y las de atrás
+   quedaban fuera, así que parecían desaparecidas. Ahora se trae todo
+   lo abierto, por páginas, y hay un filtro por antigüedad para
+   encontrarlas y anularlas a mano. */
+var SEG_PAGINA=1000;
 function cargarOrdenesTaller(cb){
   if(!sb){cb([],'sin conexión con la base');return}
-  sb.from('ordenes')
-    .select('id,numero,estado,estado_taller,estado_ot,ingreso,mecanico_nombre,total_taller,'+
-            'vehiculos(placa,marca,modelo,anio),clientes(nombre,telefono)')
-    .eq('sede_id',SEDE_ACTIVA).in('estado_taller',SEG_EST_CURSO)
-    .order('ingreso',{ascending:false}).limit(150)
-    .then(function(r){
-      if(r.error){cb([],r.error.message);return}
-      cb((r.data||[]).map(function(o){
+  var filas=[],desde=0;
+  function pagina(){
+    sb.from('ordenes')
+      .select('id,numero,estado,estado_taller,estado_ot,ingreso,mecanico_nombre,total_taller,'+
+              'vehiculos(placa,marca,modelo,anio),clientes(nombre,telefono)')
+      .eq('sede_id',SEDE_ACTIVA).in('estado_taller',SEG_EST_CURSO)
+      .order('ingreso',{ascending:false}).range(desde,desde+SEG_PAGINA-1)
+      .then(function(r){
+        if(r.error){cb([],r.error.message);return}
+        var d=r.data||[];
+        filas=filas.concat(d);
+        if(d.length===SEG_PAGINA){desde+=SEG_PAGINA;pagina();return}
+        listo();
+      },function(e){cb([],(e&&e.message)||'no se pudo consultar')});
+  }
+  function listo(){
+      cb(filas.map(function(o){
         var v=o.vehiculos||{},c=o.clientes||{};
         return {id:o.id,ot:o.numero,placa:v.placa||'—',
           veh:[v.marca,v.modelo,v.anio].filter(Boolean).join(' '),
@@ -2363,7 +2399,23 @@ function cargarOrdenesTaller(cb){
           mec:o.mecanico_nombre||'',total:Number(o.total_taller||0),
           creada:o.ingreso?new Date(o.ingreso).getTime():Date.now()};
       }),'');
-    },function(e){cb([],(e&&e.message)||'no se pudo consultar')});
+  }
+  pagina();
+}
+/* Días que lleva abierta, para el filtro y para el aviso de la fila. */
+function segEdadDias(creada){
+  if(!creada)return 0;
+  return Math.floor((Date.now()-creada)/86400000);
+}
+function segEdadFiltro(){
+  var e=document.getElementById('segEdad');
+  return e&&e.value?Number(e.value):0;
+}
+/* Abierta = todavía no se cobró. Cobrada sin entregar = la plata ya
+   entró pero el carro sigue en el taller. */
+function segMostrar(){
+  var e=document.getElementById('segAbiertas');
+  return (e&&e.value)||'';
 }
 function segLista(){
   try{pintarBorrador()}catch(e){}
@@ -2383,6 +2435,11 @@ function segFila(d,txt,fE){
   var est=d.estado||'RECIBIDO';
   if(fE&&est!==fE)return '';
   if(!segEnRango(d.creada))return '';
+  var edad=segEdadDias(d.creada), minEdad=segEdadFiltro();
+  if(minEdad&&edad<minEdad)return '';
+  var mo=segMostrar();
+  if(mo==='abiertas'&&ordenPagada(d.estado_ot,est))return '';
+  if(mo==='cobradas'&&!ordenPagada(d.estado_ot,est))return '';
   var mins=Math.round((Date.now()-(d.creada||Date.now()))/60000),
       esAdmin=esAdminTaller()&&!ordenPagada(d.estado_ot,est),
       ir='abrirOrdenBD(&quot;'+d.ot+'&quot;)';
@@ -2394,7 +2451,8 @@ function segFila(d,txt,fE){
         ? '<div style="font-size:11px;color:var(--mudo)">'+d.mec+'</div>'
         : (est!=='RECIBIDO'
             ? '<div style="font-size:11px;color:var(--rojo)">sin mecánico asignado</div>' : ''))+
-      (d.solo_local?'<div style="font-size:11px;color:var(--rojo)">solo en este equipo</div>':'')+'</td>'+
+      (d.solo_local?'<div style="font-size:11px;color:var(--rojo)">solo en este equipo</div>':'')+
+      (edad>=3?'<div style="font-size:11px;color:var(--rojo)">abierta hace '+edad+' días</div>':'')+'</td>'+
     '<td data-l="Estado"><span class="eti '+(CHIP[est]||'e1')+'">'+
       (NOMBRE_EST[est]||est)+'</span></td>'+
     '<td class="num der" data-l="En taller">'+tiempo(mins)+'</td>'+
@@ -13405,21 +13463,47 @@ function anuVentResolver(id,anula){
       (anula?'Ej. el cliente desistió, no se despachó nada':'Ej. el repuesto ya salió de almacén')+
       '"></textarea>');
 }
+/* Este es el segundo camino para resolver una anulación (el panel de
+   ventanilla; el otro es la tarjeta flotante). Tenía el mismo defecto:
+   cerraba la solicitud primero y descartaba los errores de la
+   anulación, así que la orden podía quedar viva con la solicitud ya
+   cerrada. Se anula primero y se comprueba. */
 function anuVentGuardar(s,anula,nota){
+  if(!anula){ anuVentCerrar(s,false,nota); return }
+  if(s.tipo==='ORDEN'){
+    sb.from('ordenes').update({estado:'ANULADO',estado_taller:'ANULADO',estado_ot:'ANULADA'})
+      .eq('numero',s.orden_numero).select('numero').then(function(r){
+        if(r.error){pregAviso('No se pudo anular la orden: '+r.error.message);return}
+        if(!(r.data||[]).length){
+          pregAviso('No encontré la orden '+esc(s.orden_numero)+'. La solicitud queda pendiente.');return;
+        }
+        anuVentCerrar(s,true,nota);
+      },function(){pregAviso('Sin conexión. La solicitud queda pendiente.')});
+    return;
+  }
+  if(!s.linea_id){ pregAviso('La solicitud no dice qué línea anular.');return }
+  sb.from('orden_detalle').update({anulada:true,anulada_el:new Date().toISOString(),
+      anulada_por:SESION.nombre,anulada_motivo:s.motivo,cobrado:false,stock_ok:false})
+    .eq('id',s.linea_id).select('id').then(function(r){
+      if(r.error){pregAviso('No se pudo anular la línea: '+r.error.message);return}
+      if(!(r.data||[]).length){
+        pregAviso('Esa línea ya no está en la orden. La solicitud queda pendiente.');return;
+      }
+      anuVentCerrar(s,true,nota);
+    },function(){pregAviso('Sin conexión. La solicitud queda pendiente.')});
+}
+function anuVentCerrar(s,anula,nota){
   sb.from('solicitudes_anulacion').update({
       estado:anula?'ANULADA':'RECHAZADA',
       resuelve_id:SESION.id||null,resuelve_nom:SESION.nombre,
       resuelto_el:new Date().toISOString(),nota_resuelve:nota
-    }).eq('id',s.id).then(function(r){
+    }).eq('id',s.id).select('id').then(function(r){
       if(r.error){pregAviso('No se pudo guardar: '+r.error.message);return}
-      if(anula){
-        if(s.tipo==='ORDEN')
-          sb.from('ordenes').update({estado:'ANULADO',estado_taller:'ANULADO',estado_ot:'ANULADA'})
-            .eq('numero',s.orden_numero).then(function(){},function(){});
-        else if(s.linea_id)
-          sb.from('orden_detalle').update({anulada:true,anulada_el:new Date().toISOString(),
-            anulada_por:SESION.nombre,anulada_motivo:s.motivo,cobrado:false,stock_ok:false})
-            .eq('id',s.linea_id).then(function(){},function(){});
+      if(!(r.data||[]).length){
+        pregAviso(anula
+          ? 'La orden quedó anulada, pero la solicitud no se pudo cerrar y el aviso va a volver.'
+          : 'No se pudo cerrar la solicitud. Puede que otro ya la haya resuelto.');
+        return;
       }
       auditar(anula?'ANULA_PEDIDO':'RECHAZA_ANULACION','orden',s.orden_numero,
         (s.tipo==='ORDEN'?'Orden completa':'Línea: '+(s.linea_desc||''))+
@@ -14010,7 +14094,7 @@ function filtrarCola(lista,pre){
 }
 function aseLimpiar(){
   ['aseTxt','aseDesde','aseHasta'].forEach(function(i){var e=document.getElementById(i);if(e)e.value=''});
-  pintarAsesor();
+  aseVistaRefrescar();
 }
 function cajaLimpiar(){
   ['cajaTxt','cajaDesde','cajaHasta'].forEach(function(i){var e=document.getElementById(i);if(e)e.value=''});
@@ -14022,6 +14106,145 @@ function vacioFiltrado(pre,col,txt){
           ((document.getElementById(pre+'Hasta')||{}).value||'');
   return '<tr><td colspan="'+col+'" class="vacio"><b>'+(hay?'Sin coincidencias':'Sin pendientes')+'</b>'+
          (hay?'Prueba con otra placa, cliente o fecha.':txt)+'</td></tr>';
+}
+/* ===== LO QUE EL ASESOR YA LIQUIDÓ =====
+   Al cobrar, la OT sale del tablero y el asesor se queda sin forma de
+   comprobar qué liquidó ni con qué comprobante. Esta pestaña se lo
+   devuelve: las placas cobradas del local, con su comprobante y el
+   detalle de lo facturado. */
+var ASE_VISTA='cola', ASE_COB=[], ASE_COB_ABIERTA=null, ASE_COB_DET={};
+function aseVista(v){
+  ASE_VISTA=v;
+  var c=document.getElementById('aseTabCola'),b=document.getElementById('aseTabCob');
+  if(c)c.classList.toggle('on',v==='cola');
+  if(b)b.classList.toggle('on',v==='cobradas');
+  var lc=document.getElementById('asesorLista'),lb=document.getElementById('aseCobradas');
+  if(lc)lc.classList.toggle('oculto',v!=='cola');
+  if(lb)lb.classList.toggle('oculto',v==='cola');
+  aseVistaRefrescar();
+}
+function aseVistaRefrescar(){
+  if(ASE_VISTA==='cobradas')cargarAseCobradas(); else pintarAsesor();
+}
+function aseRango(){
+  var d=($('aseDesde')&&$('aseDesde').value)||'', h=($('aseHasta')&&$('aseHasta').value)||'';
+  /* sin fechas, el día de hoy: traer dos meses de cobros no le sirve
+     a nadie y hace lenta la pantalla */
+  if(!d&&!h){
+    var x=new Date();x.setHours(0,0,0,0);
+    return {ini:x.toISOString(),fin:null,hoy:true};
+  }
+  var ini=null,fin=null;
+  if(d){var a=new Date(d+'T00:00:00');ini=a.toISOString()}
+  if(h){var b2=new Date(h+'T23:59:59');fin=b2.toISOString()}
+  return {ini:ini,fin:fin,hoy:false};
+}
+function cargarAseCobradas(){
+  var z=document.getElementById('aseCobradas');
+  if(!z)return;
+  if(!sb){z.innerHTML='<div class="hint">Sin conexión.</div>';return}
+  z.innerHTML='<div class="hint">Consultando la base…</div>';
+  var r0=aseRango();
+  var q=sb.from('ordenes')
+    .select('id,numero,sede_id,ot_pagada,total_cobrado,total_taller,comprobante,'+
+            'forma_pago,pago_validado_por,mecanico_nombre,'+(HAY_ES_PRUEBA?'es_prueba,':'')+
+            'vehiculos(placa,marca,modelo),clientes(nombre)')
+    .eq('estado_ot','PAGADA').eq('sede_id',SEDE_ACTIVA);
+  if(r0.ini)q=q.gte('ot_pagada',r0.ini);
+  if(r0.fin)q=q.lte('ot_pagada',r0.fin);
+  q=sinPruebas(q);
+  q.order('ot_pagada',{ascending:false}).range(0,499).then(function(r){
+    if(r.error){
+      z.innerHTML='<div class="aviso rojo" style="margin:0">No se pudo leer: '+esc(r.error.message)+'</div>';
+      return;
+    }
+    ASE_COB=r.data||[];
+    pintarAseCobradas();
+  },function(){ z.innerHTML='<div class="aviso rojo" style="margin:0">Sin conexión con la base.</div>' });
+}
+function aseCobFiltradas(){
+  var t=(($('aseTxt')&&$('aseTxt').value)||'').trim().toLowerCase();
+  if(!t)return ASE_COB;
+  return ASE_COB.filter(function(o){
+    return [(o.vehiculos&&o.vehiculos.placa)||'',(o.clientes&&o.clientes.nombre)||'',
+            o.numero||'',o.comprobante||''].join(' ').toLowerCase().indexOf(t)>-1;
+  });
+}
+function pintarAseCobradas(){
+  var z=document.getElementById('aseCobradas');
+  if(!z)return;
+  var l=aseCobFiltradas(), r0=aseRango();
+  var tot=0;l.forEach(function(o){tot+=Number(o.total_cobrado||o.total_taller||0)});
+  var cab='<div class="hint" style="margin:-4px 0 10px">'+
+    (r0.hoy?'Cobradas <b>hoy</b> en este local. Cambia las fechas de arriba para ver otro día.'
+           :'Cobradas en este local, en el rango elegido.')+'</div>'+
+    '<div class="fila" style="gap:10px;margin-bottom:10px">'+
+      '<div class="kpi"><b>'+l.length+'</b><span>'+(l.length===1?'placa':'placas')+'</span></div>'+
+      '<div class="kpi"><b>'+S(tot)+'</b><span>facturado</span></div></div>';
+  if(!l.length){
+    z.innerHTML=cab+'<div class="hint"><b>Todavía no hay cobros'+(r0.hoy?' hoy':'')+'.</b> '+
+      'Acá van a aparecer las OT que liquides, con su comprobante.</div>';
+    return;
+  }
+  z.innerHTML=cab+'<div style="overflow-x:auto"><table class="lista">'+
+    '<tr><th>OT</th><th>Placa</th><th>Cliente</th><th>Hora</th><th>Comprobante</th>'+
+    '<th class="der">Cobrado</th><th></th></tr>'+
+    l.map(function(o){
+      var ab=(ASE_COB_ABIERTA===o.id);
+      var fila='<tr><td class="num" data-l="OT" style="white-space:nowrap">'+otCorto(o.numero)+'</td>'+
+        '<td class="num" data-l="Placa"><b>'+esc((o.vehiculos&&o.vehiculos.placa)||'—')+'</b></td>'+
+        '<td data-l="Cliente">'+esc((o.clientes&&o.clientes.nombre)||'—')+'</td>'+
+        '<td class="num" data-l="Hora" style="white-space:nowrap">'+aseHora(o.ot_pagada)+'</td>'+
+        '<td data-l="Comprobante">'+(o.comprobante
+            ? '<b>'+esc(o.comprobante)+'</b>'+
+              (o.forma_pago?'<div class="hint" style="margin:0">'+esc(o.forma_pago)+'</div>':'')
+            : '<span class="eti e1">sin comprobante</span>')+'</td>'+
+        '<td class="num der" data-l="Cobrado">'+S(Number(o.total_cobrado||o.total_taller||0))+'</td>'+
+        '<td><button class="btn chico sec" style="min-height:36px;padding:0 10px" '+
+          'onclick="aseCobDetalle('+o.id+')">'+(ab?'Ocultar':'Ver detalle')+'</button></td></tr>';
+      if(ab)fila+='<tr><td colspan="7" style="padding:0 0 12px">'+
+        (ASE_COB_DET[o.id]||'<div class="hint">Cargando el detalle…</div>')+'</td></tr>';
+      return fila;
+    }).join('')+'</table></div>';
+}
+function aseHora(iso){
+  if(!iso)return '—';
+  try{ return new Date(iso).toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit'}) }
+  catch(e){ return '—' }
+}
+function aseCobDetalle(id){
+  if(ASE_COB_ABIERTA===id){ ASE_COB_ABIERTA=null; pintarAseCobradas(); return }
+  ASE_COB_ABIERTA=id;
+  pintarAseCobradas();
+  if(ASE_COB_DET[id])return;
+  sb.from('orden_detalle')
+    .select('descripcion,cantidad,precio_taller,precio_caja,tipo,anulada,codigo_almacen')
+    .eq('orden_id',id).order('orden_linea',{ascending:true,nullsFirst:false}).order('id')
+    .then(function(r){
+      if(r.error){ ASE_COB_DET[id]='<div class="aviso rojo" style="margin:0">'+esc(r.error.message)+'</div>';
+        pintarAseCobradas();return }
+      var l=(r.data||[]).filter(function(x){return !x.anulada});
+      if(!l.length){ ASE_COB_DET[id]='<div class="hint">La orden no tiene líneas.</div>';
+        pintarAseCobradas();return }
+      var t=0;
+      var filas=l.map(function(x){
+        var pu=Number(x.precio_caja!=null?x.precio_caja:x.precio_taller)||0;
+        var ct=Number(x.cantidad)||1, imp=pu*ct;
+        t+=imp;
+        return '<tr><td>'+esc(x.descripcion||'')+
+          (x.codigo_almacen?'<div class="hint" style="margin:0">'+esc(x.codigo_almacen)+'</div>':'')+'</td>'+
+          '<td class="num">'+(x.tipo==='REP'?'Repuesto':'Servicio')+'</td>'+
+          '<td class="num der">'+ct+'</td>'+
+          '<td class="num der">'+S(pu)+'</td>'+
+          '<td class="num der"><b>'+S(imp)+'</b></td></tr>';
+      }).join('');
+      ASE_COB_DET[id]='<div style="overflow-x:auto"><table class="lista chica">'+
+        '<tr><th>Descripción</th><th>Tipo</th><th class="der">Cant.</th>'+
+        '<th class="der">P. unit.</th><th class="der">Importe</th></tr>'+filas+
+        '<tr><td colspan="4" class="der"><b>Total facturado</b></td>'+
+        '<td class="num der"><b>'+S(t)+'</b></td></tr></table></div>';
+      pintarAseCobradas();
+    },function(){ ASE_COB_DET[id]='<div class="hint">Sin conexión.</div>';pintarAseCobradas() });
 }
 function pintarAsesor(){
   ASE_OT=null;
@@ -14698,7 +14921,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=244;
+var APP_VER=247;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
