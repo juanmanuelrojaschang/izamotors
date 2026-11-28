@@ -1,4 +1,4 @@
-<!--IZAV:243-->
+<!--IZAV:244-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -9698,6 +9698,40 @@ function hojaHoyISO(){
    para siempre. Por eso solo ese avisa con una ventana.
    ================================================================= */
 var PTE_SEDE='ACTUAL', PTE=[], PTE_FILTRO='todo', PTE_DIAS=60;
+/* Antes esto pedía las 600 órdenes MÁS VIEJAS de los últimos 60 días
+   y recién después, en el navegador, se quedaba con las pendientes.
+   Mientras el piloto tuvo menos de 600 órdenes en la ventana funcionó;
+   al pasar de ahí, el corte dejó fuera justo las de esta semana y la
+   bandeja empezó a salir vacía sin avisar.
+   Ahora el filtro va en la base —solo lo que puede ser pendiente— y se
+   pide por páginas hasta que se acaba. */
+var PTE_PAGINA=1000;
+function ptConsulta(cols){
+  var desde=new Date(); desde.setDate(desde.getDate()-PTE_DIAS); desde.setHours(0,0,0,0);
+  var q=sb.from('ordenes').select(cols)
+    .not('estado_taller','eq','ANULADO')
+    .gte('ingreso',desde.toISOString())
+    /* una orden entregada Y con mecánico no es pendiente de nada */
+    .or('estado_taller.is.null,estado_taller.neq.ENTREGADO,'+
+        'mecanico_nombre.is.null,mecanico_nombre.eq.');
+  var sid=(PTE_SEDE==='TODOS')?null:sedeElegida(PTE_SEDE);
+  if(sid!==null)q=q.eq('sede_id',sid);
+  return sinPruebas(q);
+}
+function ptTraer(cols,cb,mal){
+  var filas=[],desde=0;
+  function pagina(){
+    ptConsulta(cols).order('ingreso',{ascending:true})
+      .range(desde,desde+PTE_PAGINA-1).then(function(r){
+        if(r.error){ mal&&mal(r.error); return }
+        var d=r.data||[];
+        filas=filas.concat(d);
+        if(d.length===PTE_PAGINA){ desde+=PTE_PAGINA; pagina(); return }
+        cb(filas);
+      },function(e){ mal&&mal(e) });
+  }
+  pagina();
+}
 function abrirPendientes(){
   var m=document.getElementById('menuEntrada');if(m)m.classList.add('oculto');
   var pc=document.getElementById('panelCrear');if(pc)pc.classList.add('oculto');
@@ -9716,26 +9750,20 @@ function cerrarPendientes(){
 function ptContador(){
   if(!sb||!SESION)return;
   var desde=new Date(); desde.setDate(desde.getDate()-PTE_DIAS); desde.setHours(0,0,0,0);
-  var q=sb.from('ordenes').select('id,estado_taller,estado_ot,mecanico_nombre'+
-      (HAY_ES_PRUEBA?',es_prueba':''))
-    .not('estado_taller','eq','ANULADO').gte('ingreso',desde.toISOString());
-  /* El contador tiene que contar lo mismo que muestra la bandeja al
-     abrirla: su local y sin vehículos de prueba. Contaba todos los
-     locales y además incluía las pruebas, así que el número del menú
-     no cuadraba con la lista. */
-  var sid=(PTE_SEDE==='TODOS')?null:sedeElegida(PTE_SEDE);
-  if(sid!==null)q=q.eq('sede_id',sid);
-  q=sinPruebas(q);
-  q.limit(600).then(function(r){
-    if(r.error)return;
-    var l=(r.data||[]).filter(function(o){return ptPendMec(o)||ptPendEnt(o)});
-    var cri=l.filter(ptCritico).length;
-    var e=document.getElementById('cntPteMenu');
-    if(e){
-      e.textContent=l.length?String(l.length):'';
-      e.classList.toggle('alerta',cri>0);
-    }
-  },function(){});
+  /* El contador cuenta lo mismo que muestra la bandeja: su local, sin
+     pruebas y sin cortar por la mitad. */
+  ptTraer('id,estado_taller,estado_ot,total_taller,total_cobrado,'+
+    (HAY_ES_PRUEBA?'es_prueba,':'')+'mecanico_nombre,'+
+    'orden_detalle(adicional,precio_taller,cantidad,anulada)',
+    function(filas){
+      var l=filas.filter(function(o){return ptPendMec(o)||ptPendEnt(o)});
+      var cri=l.filter(ptCritico).length;
+      var e=document.getElementById('cntPteMenu');
+      if(e){
+        e.textContent=l.length?String(l.length):'';
+        e.classList.toggle('alerta',cri>0);
+      }
+    });
 }
 function ptCambiaSede(v){ PTE_SEDE=v; cargarPendientes(); ptContador() }
 function ptFiltro(f){
@@ -9761,27 +9789,18 @@ function cargarPendientes(){
     (PTE_SEDE==='TODOS'?'todos los locales':sedeNombrePorId(sedeElegida(PTE_SEDE)));
   var z=document.getElementById('pteLista');
   if(z)z.innerHTML='<div class="hint">Consultando la base…</div>';
-  var desde=new Date(); desde.setDate(desde.getDate()-PTE_DIAS); desde.setHours(0,0,0,0);
-  var q=sb.from('ordenes')
-    .select('id,numero,sede_id,ingreso,estado_taller,estado_ot,ot_pagada,total_taller,'+
-            'total_cobrado,mecanico_nombre,'+(HAY_ES_PRUEBA?'es_prueba,':'')+
-            'vehiculos(placa,marca,modelo),clientes(nombre),'+
-            'orden_detalle(adicional,precio_taller,cantidad,anulada)')
-    .not('estado_taller','eq','ANULADO')
-    .gte('ingreso',desde.toISOString());
-  var sid=(PTE_SEDE==='TODOS')?null:sedeElegida(PTE_SEDE);
-  if(sid!==null)q=q.eq('sede_id',sid);
-  q=sinPruebas(q);
-  q.order('ingreso',{ascending:true}).limit(600).then(function(r){
-    if(r.error){
-      if(z)z.innerHTML='<div class="aviso rojo" style="margin:0">No se pudo leer: '+esc(r.error.message)+'</div>';
-      return;
-    }
-    PTE=(r.data||[]).filter(function(o){ return ptPendMec(o)||ptPendEnt(o) });
-    pintarPendientes();
-  },function(){
-    if(z)z.innerHTML='<div class="aviso rojo" style="margin:0">Sin conexión con la base.</div>';
-  });
+  ptTraer('id,numero,sede_id,ingreso,estado_taller,estado_ot,ot_pagada,total_taller,'+
+          'total_cobrado,mecanico_nombre,'+(HAY_ES_PRUEBA?'es_prueba,':'')+
+          'vehiculos(placa,marca,modelo),clientes(nombre),'+
+          'orden_detalle(adicional,precio_taller,cantidad,anulada)',
+    function(filas){
+      PTE=filas.filter(function(o){ return ptPendMec(o)||ptPendEnt(o) });
+      pintarPendientes();
+    },
+    function(e){
+      if(z)z.innerHTML='<div class="aviso rojo" style="margin:0">No se pudo leer: '+
+        esc((e&&e.message)||'sin conexión con la base')+'</div>';
+    });
 }
 /* Qué le falta cobrar a la orden: lo que quedó sin pagar del total y
    los adicionales que se sumaron después y nadie aprobó. Es lo que el
@@ -11207,8 +11226,11 @@ function detectarEsPrueba(cb){
     HAY_ES_PRUEBA=!r.error;detectarRecepcion(cb);
   },function(){ HAY_ES_PRUEBA=false;detectarRecepcion(cb) });
 }
+/* Con .or() no se puede combinar: dos .or() en la misma consulta se
+   estorban. `not.is.true` cubre false y nulo igual, y deja el .or()
+   libre para el filtro de cada pantalla. */
 function sinPruebas(q){
-  return HAY_ES_PRUEBA?q.or('es_prueba.is.null,es_prueba.eq.false'):q;
+  return HAY_ES_PRUEBA?q.not('es_prueba','is',true):q;
 }
 /* El filtro automático solo alcanza a lo que registró un administrador
    general. Las pruebas viejas, o las hechas con otro usuario, las marca
@@ -14676,7 +14698,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=243;
+var APP_VER=244;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
