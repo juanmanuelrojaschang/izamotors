@@ -1,4 +1,4 @@
-<!--IZAV:247-->
+<!--IZAV:248-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -1448,7 +1448,7 @@ tr.sel td{background:var(--rojo-cl)}
 
       <!-- fase 2: presupuesto -->
       <div class="card" id="gPres" style="display:none">
-        <h3>Presupuesto del diagnóstico</h3>
+        <h3 id="gPresTit">Presupuesto del diagnóstico</h3>
         <div class="hint" id="porque" style="margin:-4px 0 14px"></div>
 
         <label>1 · Servicios del taller</label>
@@ -1502,7 +1502,7 @@ tr.sel td{background:var(--rojo-cl)}
           </div>
         </div>
 
-        <div class="fila" style="margin-top:16px">
+        <div class="fila" id="gCompFila" style="margin-top:16px">
           <div style="min-width:190px"><label>Comprobante que pide el cliente</label>
             <select id="gComprobante" onchange="cambioComprobante()">
               <option value="boleta" selected>Boleta</option>
@@ -1517,24 +1517,24 @@ tr.sel td{background:var(--rojo-cl)}
         </div>
 
         <div class="fila" style="margin-top:14px">
-          <button class="btn chico sec" onclick="imprimirPresupuesto()">🖨️ Imprimir presupuesto</button>
+          <button class="btn chico sec" id="btnImpPres" onclick="imprimirPresupuesto()">🖨️ Imprimir presupuesto</button>
         </div>
 
         <div class="dos-vias">
           <div class="via" style="background:#F0FBF3;border-color:#BFE6CE">
-            <label>A · Enviar al cliente</label>
+            <label id="viaALbl">A · Enviar al cliente</label>
             <div class="cel">
               <span class="num">+51</span>
               <input id="waNumPre" maxlength="9" inputmode="numeric" placeholder="944 255 192">
             </div>
             <div class="hint" id="preHint">El cliente aprueba desde su celular.</div>
-            <button class="btn chico" onclick="enviarPreliminar()">📤 Enviar PRELIMINAR</button>
+            <button class="btn chico" id="btnEnvPre" onclick="enviarPreliminar()">📤 Enviar PRELIMINAR</button>
           </div>
           <div class="via">
-            <label>B · Aprobar sin WhatsApp</label>
-            <div class="hint" style="margin:0">Cuando el cliente aprueba sin usar el link:
+            <label id="viaBLbl">B · Aprobar sin WhatsApp</label>
+            <div class="hint" id="viaBHint" style="margin:0">Cuando el cliente aprueba sin usar el link:
               presencialmente, por teléfono o por flota. Preguntará cómo aprobó y lo deja registrado.</div>
-            <button class="btn chico ok" onclick="continuarSinConfirmar()">✓ Aprobar OT</button>
+            <button class="btn chico ok" id="btnViaB" onclick="ES_COTIZ?cerrarCotizacion(null):continuarSinConfirmar()">✓ Aprobar OT</button>
           </div>
         </div>
 
@@ -1673,20 +1673,25 @@ tr.sel td{background:var(--rojo-cl)}
   </div>
 </section>
 <section class="vista" id="v-usuarios">
-  <div class="card">
-    <h3>👥 Usuarios y permisos</h3>
+  <div class="modo" style="margin-bottom:12px">
+    <button id="usrSubB" class="on" onclick="usrSub('buscar')">🔎 Buscar</button>
+    <button id="usrSubC" onclick="usrSub('crear')">➕ Crear</button>
+  </div>
+  <div class="card" id="usrBuscarCard">
+    <h3>👥 Buscar usuarios</h3>
+    <div class="hint" style="margin:0 0 10px">Filtra por local y por perfil (se combinan) o escribe el nombre.
+      Incluye a los mecánicos y lavadores.</div>
+    <div class="grid g3">
+      <div><label>Local</label><select id="usrLocSel" onchange="usrFiltroCambia()"></select></div>
+      <div><label>Perfil</label><select id="usrPerSel" onchange="usrFiltroCambia()"></select></div>
+      <div><label>Buscar por nombre</label><input id="usrBusca" placeholder="Nombre, usuario o código" oninput="usrPintar()"></div>
+    </div>
+    <div id="usrResumen" class="hint" style="margin:12px 0 8px"></div>
     <div id="usrTabla"></div>
   </div>
-  <div class="card">
-    <h3>🔧 Mecánicos y lavadores</h3>
-    <div class="hint" style="margin:0 0 10px">
-      No entran al sistema. Son los que salen en el combo de la orden y
-      en el ranking. Quitar uno no borra su historial.</div>
-    <div id="mecTabla"></div>
-  </div>
-  <div class="card">
+  <div class="card oculto" id="usrCrearCard">
     <h3 id="usrFormTit">Crear usuario</h3>
-    <div class="hint" id="usrFormSub" style="margin:0 0 10px">Toca una fila de arriba para editarla.</div>
+    <div class="hint" id="usrFormSub" style="margin:0 0 10px">Para editar a alguien, búscalo en Buscar y toca Editar.</div>
     <div class="grid g3">
       <div><label>Usuario (sin espacios)</label><input id="nuUsuario" placeholder="jperez"></div>
       <div><label>Nombre completo</label><input id="nuNombre" placeholder="Juan Pérez"></div>
@@ -1718,7 +1723,7 @@ tr.sel td{background:var(--rojo-cl)}
       <div style="min-width:170px"><label>Tu PIN</label><input id="nuAdminPin" type="password" maxlength="6" inputmode="numeric"></div>
       <div style="flex:0 0 auto;align-self:flex-end"><button class="btn chico" id="usrGuardar" onclick="guardarUsuario()">Guardar usuario</button></div>
       <div id="usrCancelaCaja" style="flex:0 0 auto;align-self:flex-end;display:none">
-        <button class="btn chico sec" onclick="usrNuevo()">Cancelar edición</button></div>
+        <button class="btn chico sec" onclick="usrNuevo();usrSub('buscar')">Cancelar edición</button></div>
     </div>
     <div id="usrMsg" style="margin-top:12px"></div>
   </div>
@@ -2341,10 +2346,10 @@ function continuarSesion(){
   paso(OT_EST?5:PASO_ACTUAL);
 }
 function segFechasLimpiar(){
-  ['segEdad','segAbiertas'].forEach(function(i){
-    var e=document.getElementById(i);if(e)e.value='';});
   if($('segDesde'))$('segDesde').value='';
   if($('segHasta'))$('segHasta').value='';
+  ['segEdad','segAbiertas'].forEach(function(i){
+    var e=document.getElementById(i);if(e)e.value='';});
   segLista();
 }
 /* El rango se compara contra la fecha de ingreso de la orden. */
@@ -2369,25 +2374,24 @@ var SEG_EST_CURSO=['RECIBIDO','EN_DIAGNOSTICO','POR_APROBAR','EN_PROCESO',
 /* Las órdenes viejas que nadie cerró no se anulan solas: lo que
    pasaba es que el listado traía las 150 más recientes y las de atrás
    quedaban fuera, así que parecían desaparecidas. Ahora se trae todo
-   lo abierto, por páginas, y hay un filtro por antigüedad para
-   encontrarlas y anularlas a mano. */
+   lo abierto, por páginas, y hay filtros para encontrarlas. */
 var SEG_PAGINA=1000;
 function cargarOrdenesTaller(cb){
   if(!sb){cb([],'sin conexión con la base');return}
   var filas=[],desde=0;
   function pagina(){
-    sb.from('ordenes')
+    var qT=sb.from('ordenes')
       .select('id,numero,estado,estado_taller,estado_ot,ingreso,mecanico_nombre,total_taller,'+
               'vehiculos(placa,marca,modelo,anio),clientes(nombre,telefono)')
       .eq('sede_id',SEDE_ACTIVA).in('estado_taller',SEG_EST_CURSO)
-      .order('ingreso',{ascending:false}).range(desde,desde+SEG_PAGINA-1)
-      .then(function(r){
-        if(r.error){cb([],r.error.message);return}
-        var d=r.data||[];
-        filas=filas.concat(d);
-        if(d.length===SEG_PAGINA){desde+=SEG_PAGINA;pagina();return}
-        listo();
-      },function(e){cb([],(e&&e.message)||'no se pudo consultar')});
+      .order('ingreso',{ascending:false}).range(desde,desde+SEG_PAGINA-1);
+    sinPruebas(qT).then(function(r){
+      if(r.error){cb([],r.error.message);return}
+      var d=r.data||[];
+      filas=filas.concat(d);
+      if(d.length===SEG_PAGINA){desde+=SEG_PAGINA;pagina();return}
+      listo();
+    },function(e){cb([],(e&&e.message)||'no se pudo consultar')});
   }
   function listo(){
       cb(filas.map(function(o){
@@ -2593,7 +2597,7 @@ function ir(v,atras){
 
   window.scrollTo(0,0);
   try{pintarAtras()}catch(e){}
-  if(v==='recepcion')segEntrada();if(v==='bitacora'){cargarAuditoria();if(BIT_TAB==='anul')bitTab('anul');}if(v==='usuarios'){cargarUsuarios();mecPlantillaCargar();}if(v==='ventanilla')pintarVentanilla();if(v==='asesor')pintarAsesor();if(v==='caja')pintarCaja();if(v==='taller')abrirTaller();if(v==='tienda')abrirTienda();if(v==='productividad')abrirProductividad();if(v==='rankings')abrirRankings();if(v==='hoja')abrirHoja();if(v==='cliente')clienteEntrada();if(v==='importar')impRender();
+  if(v==='recepcion')segEntrada();if(v==='bitacora'){cargarAuditoria();if(BIT_TAB==='anul')bitTab('anul');}if(v==='usuarios'){cargarUsuarios();}if(v==='ventanilla')pintarVentanilla();if(v==='asesor')pintarAsesor();if(v==='caja')pintarCaja();if(v==='taller')abrirTaller();if(v==='tienda')abrirTienda();if(v==='productividad')abrirProductividad();if(v==='rankings')abrirRankings();if(v==='hoja')abrirHoja();if(v==='cliente')clienteEntrada();if(v==='importar')impRender();
 }
 function $(i){return document.getElementById(i)}
 function S(n){return 'S/ '+Number(n||0).toLocaleString('es-PE',{maximumFractionDigits:0})}
@@ -2875,6 +2879,7 @@ function confirmarEntrada(){
   /* Primero se averigua si la base distingue vehículos de prueba:
      sin eso el contador incluiría las órdenes de administrador. */
   try{ detectarEsPrueba(function(){
+    try{ autoAnularViejas() }catch(e){}
     try{ ptContador() }catch(e){}
     setTimeout(function(){ try{ revisarPagadasSinMecanico() }catch(e){} },1800);
   }) }catch(e){ try{ ptContador() }catch(e2){} }
@@ -2942,6 +2947,9 @@ function restaurarSesion(){
     try{ if(DB.get(s.ot)) abrirOrden(s.ot); }catch(e){}
   }
   conex('Sesión activa · '+SESION.nombre);
+  /* al retomar la sesión también se sabe qué es prueba o cotización
+     y se limpian las OT abandonadas */
+  try{ detectarEsPrueba(function(){ try{ autoAnularViejas() }catch(e){} }) }catch(e){}
   return true;
 }
 function estadoSesion(){
@@ -2965,9 +2973,8 @@ function aplicarPermisos(){
   if(primero){MODULO_ACT=primero;ir(primeraVista)}
   /* Acá había un `if(SEDE_ACTIVA===2)` que vaciaba todas las pantallas
      con el cartel "este local es de muestra". Era un andamio del
-     arranque, cuando el id 2 todavía no operaba. Óvalo Arriola es un
-     local de verdad, y ese cartel lo dejaba inservible. Un local vacío
-     ya se explica solo con los avisos de cada pantalla. */
+     arranque. Óvalo Arriola es un local de verdad y ese cartel lo
+     dejaba inservible. Un local vacío ya se explica solo. */
 }
 
 /* ---------- catálogo desde la base ---------- */
@@ -2995,18 +3002,20 @@ function buscarBD(placa){
       if(r.error){conex('Error: '+r.error.message,true);return null}
       if(!r.data)return null;
       var v=r.data,c=v.clientes||{};
-      return sb.from('ordenes').select('numero,estado,ingreso,total_taller,total_cobrado,sede_id')
+      return sb.from('ordenes').select('numero,estado,ingreso,total_taller,total_cobrado,sede_id'+
+          (HAY_COTIZ?',es_cotizacion':''))
         .eq('vehiculo_id',v.id).order('ingreso',{ascending:false}).limit(5)
         .then(function(o){
           var hist=(o.data||[]).map(function(x){
             return {f:new Date(x.ingreso).toLocaleDateString('es-PE'),
-                    t:x.estado,km:'',sede:sedeNombrePorId(x.sede_id),
+                    t:x.es_cotizacion?'COTIZACIÓN':x.estado,cot:!!x.es_cotizacion,
+                    km:'',sede:sedeNombrePorId(x.sede_id),
                     m:Number(x.total_cobrado||x.total_taller||0)};
           });
           return {placa:v.placa,marca:v.marca,modelo:v.modelo,anio:v.anio,color:v.color,
             km:v.km_ultimo||0,cliente:c.nombre||'—',doc:(c.tipo_doc||'')+' '+(c.num_doc||''),
             tel:c.telefono||'',email:c.email||'',desde:c.cliente_desde?new Date(c.cliente_desde).getFullYear():'—',
-            visitas:hist.length,autos:1,puntos:c.puntos||0,nivel:c.nivel||'Bronce',
+            visitas:hist.filter(function(x){return !x.cot}).length,autos:1,puntos:c.puntos||0,nivel:c.nivel||'Bronce',
             proxKm:Math.max(0,5000-((v.km_ultimo||0)%5000)),hist:hist,
             flota_id:c.flota_id||null,flota_vence_el:c.flota_vence_el||null,
             flota_foto_url:c.flota_foto_url||null,
@@ -4605,6 +4614,7 @@ function imprimirPresupuesto(){
   var t=totalesV2(),d=datosOrden();
   var serv=LINEAS_SERV;
   var cuerpo=
+   '<div class="c"><b>'+(ES_COTIZ?'COTIZACIÓN INDICATIVA':'PRESUPUESTO DEL DIAGNÓSTICO')+'</b></div>'+
    '<div><b>'+d.num+'</b> · '+new Date().toLocaleString('es-PE',{dateStyle:'short',timeStyle:'short'})+'</div>'+
    '<div>Placa: <b>'+d.placa+'</b> · '+d.veh+'</div><div>'+d.cliente+'</div><hr>'+
    '<b>SERVICIOS</b><table>'+
@@ -4619,10 +4629,13 @@ function imprimirPresupuesto(){
    '<tr><td>Repuestos</td><td class="r">'+S(t.rp)+'</td></tr>'+
    '<tr><td>IGV 18%</td><td class="r">'+S(t.tot-t.mo-t.rp)+'</td></tr>'+
    '<tr class="tot"><td>TOTAL</td><td class="r">'+S(t.tot)+'</td></tr></table><hr>'+
-   '<div class="mini">Precios de repuestos referenciales. El monto final se confirma '+
+   (ES_COTIZ
+    ? '<div class="mini">Cotización referencial, vigente a la fecha. Los repuestos se confirman según '+
+      'disponibilidad y el precio final se fija al revisar el vehículo en el taller.</div>'
+    : '<div class="mini">Precios de repuestos referenciales. El monto final se confirma '+
    'con el asesor de servicio antes de facturar.</div>'+
    '<div class="mini" style="margin-top:6px">Comprobante: '+($('gComprobante').value||'boleta')+
-   (($('gComprobante').value==='factura'&&$('gRuc')&&$('gRuc').value)?' · RUC '+$('gRuc').value:'')+'</div>';
+   (($('gComprobante').value==='factura'&&$('gRuc')&&$('gRuc').value)?' · RUC '+$('gRuc').value:'')+'</div>');
   imprimirTicket(d.num,cuerpo);
   auditar('IMPRIME_PRESUPUESTO','orden',d.num,'Total '+S(t.tot),t.tot);
 }
@@ -5236,6 +5249,9 @@ function esRucPersona(doc){
 function docsEquivalentes(doc){
   doc=String(doc||'').replace(/\D/g,'');
   var out=doc?[doc]:[];
+  /* un DNI que empieza con 0 a veces se guardó sin el cero */
+  var sin0=doc.replace(/^0+/,'');
+  if(sin0&&sin0!==doc)out.push(sin0);
   if(esRucPersona(doc)){
     var dni=doc.slice(2,10);
     if(out.indexOf(dni)<0)out.push(dni);
@@ -5477,7 +5493,7 @@ function registrarLocalYa(d,num,veh){
     estado:'RECIBIDO',estado_taller:d.estado_taller||'RECIBIDO',estado_ot:d.estado_ot||null,
     km_ingreso:Number(d.km)||0,combustible:reg.cmb||'',
     danos:reg.danos||[],accesorios:reg.accs||[],
-    recepcion_id:SESION?SESION.id:null,es_prueba:esAdminGeneral()
+    recepcion_id:SESION?SESION.id:null,es_prueba:esPruebaYo()
   }).select('id').then(function(r){
     if(r.error){ aviso('No se pudo registrar: '+r.error.message); return }
     var viejo=d.ot;
@@ -6134,42 +6150,197 @@ function bdAgregarAuto(clienteId){
 /* ============================================================
    USUARIOS Y PERMISOS
    ============================================================ */
-var USUARIOS_LISTA=[], USR_EDITANDO=null, USR_ABIERTO=null;
+var USUARIOS_LISTA=[], USR_EDITANDO=null, USR_ABIERTO=null,
+    USR_LOC='', USR_PER='', USR_CARGADO=false;
+/* La lista completa en una sola columna era larguísima. Ahora se
+   elige un local o un perfil y solo sale ese pedazo; si se conoce el
+   nombre, se escribe y se busca en todos. Los mecánicos y lavadores
+   entran en la misma lista, porque también tienen local. */
+var USR_PERFILES=['admin_general','admin_local','jefe_taller','ventanilla','asesor','caja','MECANICO','LAVADOR'];
+function usrSub(k){
+  var b=(k!=='crear');
+  $('usrBuscarCard').classList.toggle('oculto',!b);
+  $('usrCrearCard').classList.toggle('oculto',b);
+  $('usrSubB').classList.toggle('on',b);
+  $('usrSubC').classList.toggle('on',!b);
+  if(b)usrPintar();
+}
+function usrPerfilT(r){
+  return r==='MECANICO'?'Mecánico':r==='LAVADOR'?'Lavador':((ROLES[r]||{}).t||r||'Sin perfil');
+}
+/* El local de cada uno. listar_usuarios a veces trae el id y a veces
+   solo el nombre; sin ninguno de los dos, la persona queda "Sin local". */
+function usrLoc(e){
+  var L=SEDES_TODAS||[], x=null;
+  if(e.sid!==null&&e.sid!==undefined&&e.sid!=='')
+    x=L.filter(function(z){return String(z.id)===String(e.sid)})[0]||{id:e.sid,nombre:e.sedeTxt||('Local '+e.sid)};
+  else if(e.sedeTxt)
+    x=L.filter(function(z){return z.nombre===e.sedeTxt})[0]||{id:null,nombre:e.sedeTxt};
+  if(!x)return {k:'SIN',t:'Sin local',id:null};
+  return {k:(x.id!==null&&x.id!==undefined)?'s'+x.id:'n'+x.nombre,t:x.nombre,id:x.id};
+}
 function usrDesplegar(i){
-  var u=USUARIOS_LISTA[i]; if(!u)return;
-  USR_ABIERTO=(USR_ABIERTO===u.usuario)?null:u.usuario;
-  cargarUsuarios();
+  var e=USUARIOS_LISTA[i]; if(!e)return;
+  USR_ABIERTO=(USR_ABIERTO===e.clave)?null:e.clave;
+  usrPintar();
 }
 function cargarUsuarios(){
   if(!sb)return;
   usrLlenarSedes();
+  var z=$('usrTabla');
+  if(z&&!USR_CARGADO)z.innerHTML='<div class="hint">Cargando…</div>';
+  var n=0,us=[],ms=[],err='';
+  function fin(){
+    if(++n<3)return;
+    var l=[];
+    us.forEach(function(u){
+      l.push({clave:'u:'+u.usuario,tipo:'u',usuario:u.usuario,nombre:u.nombre||u.usuario,
+        rol:u.rol,sid:(u.sede_id!==undefined?u.sede_id:null),sedeTxt:u.sede||'',
+        activo:!!u.activo,src:u});
+    });
+    ms.forEach(function(m){
+      l.push({clave:'m:'+m.id,tipo:'m',mid:m.id,usuario:m.codigo,nombre:m.nombre||m.codigo,
+        rol:(m.tipo==='LAVADOR'?'LAVADOR':'MECANICO'),sid:m.sede_id,sedeTxt:'',
+        activo:true,doc:m.doc||'',src:m});
+    });
+    USUARIOS_LISTA=l; MEC_PLANTILLA=ms; USR_CARGADO=true;
+    if(err&&z){z.innerHTML='<div class="aviso rojo">No pude leer los usuarios: '+esc(err)+'</div>';return}
+    usrPintar();
+  }
   sb.rpc('listar_usuarios').then(function(r){
-    var d=r.data||[];
-    USUARIOS_LISTA=d;
-    /* En el celular una tabla de seis columnas obliga a arrastrar de
-       lado. Cada persona ocupa una fila corta y se despliega al tocarla. */
-    $('usrTabla').innerHTML=d.map(function(u,i){
-      var abierta=(USR_ABIERTO===u.usuario);
-      return '<div class="usrFila'+(abierta?' abierta':'')+
-        (USR_EDITANDO===u.usuario?' enEdicion':'')+'">'+
-        '<div class="usrCab" onclick="usrDesplegar('+i+')">'+
-          '<span class="pin '+(u.activo?'ok':'no')+'"></span>'+
-          '<span class="txt"><b>'+esc(u.nombre)+'</b>'+
-            '<i>'+esc(((ROLES[u.rol]||{}).t||u.rol)+' · '+(u.sede||''))+'</i></span>'+
-          '<span class="fl">'+(abierta?'▴':'▾')+'</span>'+
-        '</div>'+
-        (abierta?'<div class="usrDet">'+
-          '<div><span>Usuario</span><b>'+esc(u.usuario)+'</b></div>'+
-          '<div><span>Perfil</span><b>'+esc((ROLES[u.rol]||{}).t||u.rol)+'</b></div>'+
-          '<div><span>Local</span><b>'+esc(u.sede||'—')+'</b></div>'+
-          '<div><span>Estado</span>'+(u.activo
-              ?'<span class="eti e4">Activo</span>'
-              :'<span class="eti e1">Inactivo</span>')+'</div>'+
-          '<button class="btn chico sec" onclick="usrEditar('+i+')">Editar</button>'+
-        '</div>':'')+
-      '</div>';
-    }).join('');
+    if(r.error)err=r.error.message; us=r.data||[]; fin();
+  },function(){err='sin conexión';fin()});
+  sb.from('mecanicos').select('id,codigo,nombre,doc,tipo,sede_id').not('activo','is',false)
+    .order('codigo').limit(2000).then(function(r){ ms=r.data||[]; fin() },function(){fin()});
+  if(SEDES_TODAS&&SEDES_TODAS.length)fin();
+  else if(typeof cargarSedesTodas==='function')cargarSedesTodas(fin);
+  else fin();
+}
+function usrFiltroCambia(){
+  USR_LOC=$('usrLocSel').value; USR_PER=$('usrPerSel').value; USR_ABIERTO=null;
+  usrPintar();
+}
+/* Local y perfil se combinan; los dos arrancan en "Todos". Cada combo
+   cuenta cuántos hay con lo elegido en el otro. */
+function usrPasa(e,loc,per){
+  return (!loc||usrLoc(e).k===loc)&&(!per||e.rol===per);
+}
+function usrOpciones(){
+  var sl=$('usrLocSel'),sp=$('usrPerSel'); if(!sl||!sp)return;
+  var cl={},cp={},tl=0,tp=0,locs=[],pers=[];
+  USUARIOS_LISTA.forEach(function(e){
+    var k=usrLoc(e).k;
+    if(usrPasa(e,'',USR_PER)){cl[k]=(cl[k]||0)+1;tl++}
+    if(usrPasa(e,USR_LOC,'')){cp[e.rol]=(cp[e.rol]||0)+1;tp++}
   });
+  (SEDES_TODAS||[]).forEach(function(x){ locs.push({k:'s'+x.id,t:x.nombre}) });
+  USUARIOS_LISTA.forEach(function(e){
+    var L=usrLoc(e);
+    if(L.k!=='SIN'&&!locs.some(function(o){return o.k===L.k}))locs.push({k:L.k,t:L.t});
+  });
+  locs.push({k:'SIN',t:'Sin local'});
+  USR_PERFILES.forEach(function(r){ pers.push({k:r,t:usrPerfilT(r)}) });
+  USUARIOS_LISTA.forEach(function(e){
+    if(!pers.some(function(o){return o.k===e.rol}))pers.push({k:e.rol,t:usrPerfilT(e.rol)});
+  });
+  if(USR_LOC&&!locs.some(function(o){return o.k===USR_LOC}))USR_LOC='';
+  if(USR_PER&&!pers.some(function(o){return o.k===USR_PER}))USR_PER='';
+  function pinta(sel,ops,cnt,tot,val){
+    sel.innerHTML='<option value="">Todos ('+tot+')</option>'+ops.map(function(o){
+      return '<option value="'+escAtr(o.k)+'"'+(o.k===val?' selected':'')+'>'+
+        esc(o.t)+' ('+(cnt[o.k]||0)+')</option>';
+    }).join('');
+    sel.value=val;
+  }
+  pinta(sl,locs,cl,tl,USR_LOC);
+  pinta(sp,pers,cp,tp,USR_PER);
+}
+function usrFilaHTML(e,i){
+  var ab=(USR_ABIERTO===e.clave), L=usrLoc(e);
+  var det='';
+  if(ab&&e.tipo==='u'){
+    det='<div class="usrDet">'+
+      '<div><span>Usuario</span><b>'+esc(e.usuario)+'</b></div>'+
+      '<div><span>Perfil</span><b>'+esc(usrPerfilT(e.rol))+'</b></div>'+
+      '<div><span>Local</span><b>'+esc(L.t)+'</b></div>'+
+      '<div><span>Estado</span>'+(e.activo
+          ?'<span class="eti e4">Activo</span>'
+          :'<span class="eti e1">Inactivo</span>')+'</div>'+
+      '<button class="btn chico sec" onclick="usrEditar('+i+')">Editar</button>'+
+    '</div>';
+  }else if(ab){
+    det='<div class="usrDet">'+
+      '<div><span>Código</span><b>'+esc(e.usuario)+'</b></div>'+
+      '<div><span>Tipo</span><b>'+esc(usrPerfilT(e.rol))+'</b></div>'+
+      (e.doc?'<div><span>Documento</span><b>'+esc(e.doc)+'</b></div>':'')+
+      '<div><span>Local</span><select id="usrMecSede'+i+'" style="max-width:60%">'+
+        (L.id===null?'<option value="">— Sin local —</option>':'')+
+        (SEDES_TODAS||[]).map(function(x){
+          return '<option value="'+x.id+'"'+(String(x.id)===String(L.id)?' selected':'')+'>'+esc(x.nombre)+'</option>';
+        }).join('')+'</select></div>'+
+      '<button class="btn chico" onclick="usrMecLocal('+i+')">Guardar local</button>'+
+      '<button class="btn chico sec" style="color:var(--rojo)" onclick="mecQuitar('+e.mid+')">Quitar de la lista</button>'+
+    '</div>';
+  }
+  return '<div class="usrFila'+(ab?' abierta':'')+
+      (e.tipo==='u'&&USR_EDITANDO===e.usuario?' enEdicion':'')+'">'+
+    '<div class="usrCab" onclick="usrDesplegar('+i+')">'+
+      '<span class="pin '+(e.activo?'ok':'no')+'"></span>'+
+      '<span class="txt"><b>'+esc(e.nombre)+'</b>'+
+        '<i>'+esc(usrPerfilT(e.rol)+' · '+L.t+(e.tipo==='m'?' · '+e.usuario:''))+'</i></span>'+
+      '<span class="fl">'+(ab?'▴':'▾')+'</span>'+
+    '</div>'+det+'</div>';
+}
+function usrPintar(){
+  var z=$('usrTabla'); if(!z||!USR_CARGADO)return;
+  usrOpciones();
+  var q=mmLlano(($('usrBusca')||{}).value||''), res=$('usrResumen');
+  var idx=USUARIOS_LISTA.map(function(e,i){return i});
+  var ordenPerfil=function(r){var p=USR_PERFILES.indexOf(r);return p<0?99:p};
+  idx=idx.filter(function(i){
+    var e=USUARIOS_LISTA[i];
+    if(!usrPasa(e,USR_LOC,USR_PER))return false;
+    return !q||mmLlano(e.nombre).indexOf(q)>-1||mmLlano(e.usuario).indexOf(q)>-1;
+  });
+  if(res){
+    var tx=function(id){var o=$(id).selectedOptions[0];return o?o.textContent.replace(/ \(\d+\)$/,''):''};
+    var parte=[];
+    if(USR_LOC)parte.push(tx('usrLocSel'));
+    if(USR_PER)parte.push(tx('usrPerSel'));
+    if(q)parte.push('“'+(($('usrBusca')||{}).value||'').trim()+'”');
+    res.innerHTML='<b>'+idx.length+'</b> '+(idx.length===1?'persona':'personas')+
+      (parte.length?' · '+esc(parte.join(' · ')):' · todos los locales y perfiles')+
+      (USR_LOC==='SIN'&&idx.length?' · asígnales su local para que salgan en el combo de la orden':'');
+  }
+  idx.sort(function(a,b){
+    var x=USUARIOS_LISTA[a],y=USUARIOS_LISTA[b];
+    var lx=usrLoc(x),ly=usrLoc(y);
+    var d=USR_LOC?0:((lx.k==='SIN')-(ly.k==='SIN'))||lx.t.localeCompare(ly.t,'es');
+    return d||ordenPerfil(x.rol)-ordenPerfil(y.rol)||
+      String(x.nombre).localeCompare(String(y.nombre),'es',{sensitivity:'base'});
+  });
+  z.innerHTML=idx.length
+    ? idx.map(function(i){return usrFilaHTML(USUARIOS_LISTA[i],i)}).join('')
+    : '<div class="hint">'+(q?'Nadie con ese nombre en este filtro.':'Nadie con esta combinación.')+'</div>';
+}
+/* Un mecánico sin local no sale en el combo de ninguna orden: el
+   combo trae solo a los del local de la orden. */
+function usrMecLocal(i){
+  var e=USUARIOS_LISTA[i]; if(!e||e.tipo!=='m')return;
+  var v=Number((($('usrMecSede'+i)||{}).value)||0);
+  if(!v){aviso('Elige el local.');return}
+  sb.from('mecanicos').select('id,nombre').not('activo','is',false).eq('sede_id',v)
+    .eq('codigo',e.usuario).neq('id',e.mid).limit(1).then(function(r){
+      var ya=(r.data||[])[0];
+      if(ya){aviso('El código '+e.usuario+' ya es de '+ya.nombre+' en ese local. Cambia el código primero.');return}
+      sb.from('mecanicos').update({sede_id:v}).eq('id',e.mid).then(function(r2){
+        if(r2&&r2.error){aviso('No se pudo cambiar: '+r2.error.message);return}
+        try{ auditar('EDITA_USUARIO','mecanico',e.usuario,'Local → '+sedeNombrePorId(v)+' · '+e.nombre) }catch(x){}
+        MECS=[];MECS_SEDE=null;MECS_TOTAL=-1;
+        conex(e.nombre+' quedó en '+sedeNombrePorId(v));
+        cargarUsuarios();
+      },function(){aviso('Sin conexión: no se guardó.')});
+    },function(){aviso('Sin conexión: no se guardó.')});
 }
 /* El desplegable traía dos locales escritos a mano: con cinco en
    operación no se podía dar de alta a nadie en los otros tres. */
@@ -6187,7 +6358,9 @@ function usrLlenarSedes(){
     cargarSedesTodas(function(){ if(SEDES_TODAS&&SEDES_TODAS.length)pintar(SEDES_TODAS) });
 }
 function usrEditar(i){
-  var u=USUARIOS_LISTA[i]; if(!u)return;
+  var e=USUARIOS_LISTA[i]; if(!e||e.tipo!=='u')return;
+  var u=e.src;
+  usrSub('crear');
   USR_EDITANDO=u.usuario;
   usrLlenarSedes();
   $('nuUsuario').value=u.usuario; $('nuUsuario').disabled=true;
@@ -6220,7 +6393,7 @@ function usrNuevo(){
   $('nuActivoCaja').style.display='none';
   $('usrCancelaCaja').style.display='none';
   $('usrFormTit').textContent='Crear usuario';
-  $('usrFormSub').textContent='Toca Editar en una fila de arriba para modificarla.';
+  $('usrFormSub').textContent='Para editar a alguien, búscalo en Buscar y toca Editar.';
   $('usrGuardar').textContent='Guardar usuario';
   $('usrMsg').innerHTML='';
   if($('nuDoc'))$('nuDoc').value='';
@@ -6250,46 +6423,12 @@ function usrRolCambia(){
     ? ('Guardar '+(rol==='LAVADOR'?'lavador':'mecánico'))
     : (USR_EDITANDO?'Guardar cambios':'Guardar usuario');
 }
-var MEC_PLANTILLA=[],MEC_TODAS=false;
-function mecPlantillaCargar(){
-  var z=$('mecTabla'); if(!z)return;
-  if(!sb){z.innerHTML='<div class="hint">Sin conexión.</div>';return}
-  z.innerHTML='<div class="hint">Cargando…</div>';
-  var q=sb.from('mecanicos').select('id,codigo,nombre,doc,tipo,sede_id,sedes(nombre)')
-    .eq('activo',true);
-  if(!MEC_TODAS)q=q.eq('sede_id',SEDE_ACTIVA);
-  q.order('tipo').order('codigo').limit(400).then(function(r){
-    if(r.error){z.innerHTML='<div class="aviso rojo">'+esc(r.error.message)+'</div>';return}
-    MEC_PLANTILLA=r.data||[];
-    mecPlantillaPintar();
-  },function(){ z.innerHTML='<div class="hint">Sin conexión.</div>' });
-}
-function mecPlantillaPintar(){
-  var z=$('mecTabla'); if(!z)return;
-  var l=MEC_PLANTILLA;
-  var pie='<div class="fila" style="margin-top:10px">'+
-    (MEC_TODAS
-      ? '<button class="btn sec chico" onclick="mecPlantillaSede(false)">Ver solo este local</button>'
-      : '<button class="btn sec chico" onclick="mecPlantillaSede(true)">Ver todos los locales</button>')+
-    '</div>';
-  if(!l.length){
-    z.innerHTML='<div class="hint"><b>Sin nadie cargado'+(MEC_TODAS?'':' en este local')+'.</b> '+
-      'Créalos acá abajo eligiendo Mecánico o Lavador en el perfil.</div>'+pie;
-    return;
-  }
-  z.innerHTML='<div style="overflow-x:auto"><table class="lista">'+
-    '<tr><th>Código</th><th>Nombre</th><th>Tipo</th>'+(MEC_TODAS?'<th>Local</th>':'')+'<th></th></tr>'+
-    l.map(function(m){
-      return '<tr><td class="num" data-l="Código"><b>'+esc(m.codigo)+'</b></td>'+
-        '<td data-l="Nombre">'+esc(m.nombre)+
-          (m.doc?'<div class="hint" style="margin:0">'+esc(m.doc)+'</div>':'')+'</td>'+
-        '<td data-l="Tipo">'+(m.tipo==='LAVADOR'?'Lavador':'Mecánico')+'</td>'+
-        (MEC_TODAS?'<td data-l="Local">'+esc((m.sedes&&m.sedes.nombre)||'—')+'</td>':'')+
-        '<td><button class="btn chico sec" style="min-height:36px;padding:0 10px;color:var(--rojo)" '+
-          'onclick="mecQuitar('+m.id+')">Quitar</button></td></tr>';
-    }).join('')+'</table></div>'+pie;
-}
-function mecPlantillaSede(todas){ MEC_TODAS=!!todas; mecPlantillaCargar() }
+/* La plantilla ya no tiene tabla propia: mecánicos y lavadores salen
+   en la misma lista de Usuarios → Buscar, filtrables por local y por
+   perfil. Queda MEC_PLANTILLA porque el alta la consulta para no
+   repetir un código, y mecPlantillaCargar como nombre de siempre. */
+var MEC_PLANTILLA=[];
+function mecPlantillaCargar(){ cargarUsuarios() }
 function mecQuitar(id){
   var m=null;
   MEC_PLANTILLA.forEach(function(x){ if(x.id===id)m=x });
@@ -6319,7 +6458,7 @@ function crearPersonal(){
   msg.innerHTML='<div class="hint">Guardando…</div>';
   /* Dos personas con el mismo código en el mismo local rompen el
      ranking: una se come las órdenes de la otra. */
-  sb.from('mecanicos').select('id,nombre').eq('activo',true)
+  sb.from('mecanicos').select('id,nombre').not('activo','is',false)
     .eq('sede_id',sede).eq('codigo',cod).limit(1).then(function(r){
       if(r.error){ msg.innerHTML='<div class="aviso rojo">'+esc(r.error.message)+'</div>';return }
       var ya=(r.data||[])[0];
@@ -6547,6 +6686,7 @@ function sincronizarDesdeBase(){
         if(ch){guardarOrden();renderFlujos()}
       },function(){});
       if(d.estado_taller&&d.estado_taller!==EST_TALLER){EST_TALLER=d.estado_taller;cambio=true}
+      if(d.es_cotizacion!==undefined&&!!d.es_cotizacion!==ES_COTIZ){ES_COTIZ=!!d.es_cotizacion;cambio=true}
       if((d.estado_ot||'')!==(EST_OT_ACT||'')){EST_OT_ACT=d.estado_ot||'';cambio=true}
       if(d.mecanico_nombre&&!MECANICO_OT){MECANICO_OT=d.mecanico_nombre;
         mecPoner('gMec',MECANICO_OT)}
@@ -6917,7 +7057,7 @@ function actualizarContacto(){
    });
 }
 function pintarFicha(v){
-  var gasto=v.hist.reduce(function(a,x){return a+x.m},0);
+  var gasto=v.hist.reduce(function(a,x){return a+(x.cot?0:x.m)},0);
   $('ficha').innerHTML=
    '<div id="fichaOT"></div>'+
    '<div class="recu">'+
@@ -6953,7 +7093,7 @@ function pintarFicha(v){
        '<div id="fcMsg"></div></div>'+
    '</div>'+
    '<div class="card" style="margin:12px 0 0"><label>Historial de la placa</label><table>'+'<tr><th>Fecha</th><th>Estado</th><th>Local</th><th class="der">Km</th><th class="der">Total</th></tr>'+
-     v.hist.map(function(x){return '<tr><td>'+x.f+'</td><td>'+x.t+'</td>'+
+     v.hist.map(function(x){return '<tr><td>'+x.f+'</td><td>'+(x.cot?'<span class="eti e3">Cotización</span>':x.t)+'</td>'+
        '<td>'+(x.sede||'Las Américas')+'</td>'+
        '<td class="num der">'+(x.km?x.km.toLocaleString()+' km':'')+'</td>'+
        '<td class="num der">'+S(x.m)+'</td></tr>'}).join('')+
@@ -6969,7 +7109,12 @@ function pintarFicha(v){
          '<span class="ic">⏱️</span><span class="tt">Espera en el taller</span>'+
          '<span class="sb">Express · va directo a la OT</span>'+
        '</button>'+
-     '</div></div>';
+     '</div>'+
+     '<button class="btn full modo-rec sec" style="margin-top:10px;min-height:76px" '+
+       'onclick="elegirModoRecepcion(&quot;cotiz&quot;)">'+
+       '<span class="ic">📝</span><span class="tt">Cotización indicativa</span>'+
+       '<span class="sb">Solo referencial · no entra al taller ni a caja</span>'+
+     '</button></div>';
 }
 /* ---------- modo de recepción ----------
    El cliente que espera no firma conformidad ni necesita
@@ -6977,6 +7122,22 @@ function pintarFicha(v){
    ---------------------------------------------------- */
 var MODO_REC='deja';
 function elegirModoRecepcion(m){
+  if(m==='cotiz'){
+    /* Sin la columna en la base, la cotización entraría como una OT
+       de verdad: mejor no dejar empezar. */
+    if(HAY_COTIZ!==true)HAY_COTIZ=null;
+    detectarCotiz(function(){
+      if(!HAY_COTIZ){
+        aviso('Para usar la cotización indicativa falta correr el paso SQL de la versión 245 en Supabase.',
+              'Falta un paso en la base');
+        return;
+      }
+      MODO_REC='cotiz';
+      auditar('MODO_RECEPCION','orden',(ACTUAL&&ACTUAL.placa)||'','Cotización indicativa');
+      recibir();
+    });
+    return;
+  }
   MODO_REC=m;
   auditar('MODO_RECEPCION','orden',(ACTUAL&&ACTUAL.placa)||'',
     'Cliente '+(m==='espera'?'espera en taller':'deja el auto'));
@@ -6986,6 +7147,86 @@ function elegirModoRecepcion(m){
   recibir();
 }
 function esExpress(){return MODO_REC==='espera'}
+/* ============ COTIZACIÓN INDICATIVA ============
+   El cliente solo quiere saber cuánto le saldría. Se arma con el mismo
+   presupuesto de la OT, pero no ocupa el taller, no pide mecánico y no
+   pasa por ventanilla ni caja: se envía, se cierra y queda en el
+   historial del cliente como "Cotización". */
+var ES_COTIZ=false,COTIZ_ROT=null;
+function cotizRotular(on){
+  if(COTIZ_ROT===on)return;
+  COTIZ_ROT=on;
+  function tx(id,v){var e=document.getElementById(id);if(e)e.textContent=v}
+  tx('gPresTit',on?'Cotización indicativa':'Presupuesto del diagnóstico');
+  tx('btnImpPres',on?'🖨️ Imprimir cotización':'🖨️ Imprimir presupuesto');
+  tx('viaALbl',on?'A · Enviar la cotización al cliente':'A · Enviar al cliente');
+  tx('preHint',on?'Va como cotización indicativa, sin link de aprobación. Al enviarla queda cerrada.'
+                 :'El cliente aprueba desde su celular.');
+  tx('btnEnvPre',on?'📤 Enviar COTIZACIÓN':'📤 Enviar PRELIMINAR');
+  tx('viaBLbl',on?'B · Cerrar sin WhatsApp':'B · Aprobar sin WhatsApp');
+  tx('viaBHint',on?'Si se la diste impresa o en persona: queda cerrada y en el historial del cliente.'
+                  :'Cuando el cliente aprueba sin usar el link: presencialmente, por teléfono o por flota. Preguntará cómo aprobó y lo deja registrado.');
+  tx('btnViaB',on?'✓ Cerrar cotización':'✓ Aprobar OT');
+  var cf=document.getElementById('gCompFila'); if(cf)cf.style.display=on?'none':'';
+}
+function renderPanelCotiz(p){
+  var cerrada=(EST_TALLER==='ENTREGADO'||EST_TALLER==='ANULADO');
+  ['gAsig','gAvance','gEditar'].forEach(function(id){var e=$(id);if(e)e.style.display='none'});
+  $('gPres').style.display=cerrada?'none':'block';
+  if(!cerrada){ if(!SERVICIOS.length)cargarCatalogoV2(); setTimeout(pintarPresupuesto,60) }
+  var t=totalesV2();
+  p.innerHTML='<div class="card"><h3>📝 Cotización indicativa</h3>'+
+    (cerrada
+      ? '<div class="aviso ok" style="margin:0"><b>Cotización cerrada'+(t.tot?' · '+S(t.tot):'')+'.</b><br>'+
+        'Quedó en el historial del cliente. Si decide hacer el servicio, recíbelo como siempre: '+
+        'eso abre una OT nueva.</div>'
+      : '<div class="aviso info" style="margin:0">Solo referencial: no ocupa el taller, no pide mecánico '+
+        'y no pasa por ventanilla ni caja. Arma los servicios y repuestos abajo y envíala: '+
+        'al enviarla queda cerrada y en el historial del cliente.</div>')+
+  '</div>';
+}
+function enviarCotizacion(){
+  var num=($('waNumPre').value||'').replace(/\D/g,'');
+  var hint=$('preHint');
+  if(num.length<9){hint.innerHTML='<span style="color:var(--rojo)">Ingresa el celular del cliente (9 dígitos).</span>';return}
+  if(!LINEAS_SERV.length&&!LINEAS_REP.length){
+    hint.innerHTML='<span style="color:var(--rojo)">La cotización está vacía.</span>';return;
+  }
+  if(ACTUAL&&ACTUAL._cliente_id&&num!==String(ACTUAL.tel||'').replace(/\D/g,'')){
+    sb.from('clientes').update({telefono:num}).eq('id',ACTUAL._cliente_id).then(function(){},function(){});
+    if(ORD)ORD.tel=num; ACTUAL.tel=num;
+  }
+  var d=datosOrden(),t=totalesV2(),hoy=new Date().toLocaleDateString('es-PE');
+  var coment=($('sintoma').value||'').trim();
+  var texto='*IZA MOTORS* — Cotización indicativa '+(OT_NUM||d.num)+'\n'+
+    'Hola '+d.cliente+', esta es la cotización que nos pidió para su '+d.veh+' (placa '+d.placa+').\n\n'+
+    (coment?'_'+coment+'_\n\n':'')+
+    '*Servicios*\n'+(LINEAS_SERV.length?LINEAS_SERV.map(function(l){
+      return '• '+l.desc+' — '+S(l.precio)}).join('\n'):'• —')+'\n'+
+    (LINEAS_REP.length?'\n*Repuestos y accesorios (referencial)*\n'+
+      LINEAS_REP.map(function(l){return '• '+l.cant+'x '+l.desc+' — '+S(l.precio*l.cant)}).join('\n')+'\n':'')+
+    '\n*Total estimado con IGV: '+S(t.tot)+'*\n'+
+    '_Cotización referencial, vigente al '+hoy+'. Los repuestos se confirman según disponibilidad '+
+    'y el precio final se fija al revisar el vehículo en el taller._\n\n'+
+    'Para programar el servicio, responda este mensaje.';
+  /* primero se cierra, después WhatsApp: al saltar a la app el
+     navegador puede congelar la página */
+  cerrarCotizacion(num);
+  abrirWhatsApp(num,texto);
+}
+function cerrarCotizacion(num){
+  if(!LINEAS_SERV.length&&!LINEAS_REP.length){
+    aviso('La cotización está vacía: agrega al menos un servicio o repuesto.');return;
+  }
+  var t=totalesV2();
+  try{ guardarDetalleBD() }catch(e){}
+  EST_TALLER='ENTREGADO'; HITOS['T_ENTREGADO']=selloHora();
+  guardarFlujos(); guardarOrden();
+  auditar('COTIZACION','orden',OT_NUM,'Cotización indicativa '+
+    (num?'enviada a +51 '+num:'cerrada sin WhatsApp')+' · '+S(t.tot),t.tot);
+  renderFlujos();
+  conex('Cotización '+OT_NUM+' cerrada');
+}
 /* El número de WhatsApp sale SIEMPRE de la ficha del cliente. Antes el
    campo de la constancia venía con un número fijo escrito en el
    código: si nadie lo cambiaba, la constancia del cliente llegaba a
@@ -7728,7 +7969,7 @@ function impBajarDatos(que,entregar){
   }
   if(que==='mecanicos'){
     sb.from('mecanicos').select('codigo,nombre,doc,tipo,sedes(nombre)')
-      .eq('activo',true).order('nombre').then(function(r){
+      .not('activo','is',false).order('nombre').then(function(r){
       if(r.error){impMsg('No pude leer los mecánicos: '+r.error.message,true);return}
       entregar((r.data||[]).map(function(m){
         return {'CODIGO':m.codigo,'NOMBRE':m.nombre,'DOC.IDE.':m.doc||'',
@@ -7965,7 +8206,7 @@ function pintarSugerencias(){
   var v=ACTUAL||VEH['CTS009'];
   var d=datosOrden();
   var km=Number((ACTUAL&&ACTUAL.km)||(ORD&&ORD.km)||0);
-  $('porque').innerHTML='Presupuesto de <b>'+(d.veh||d.placa)+'</b>'+
+  $('porque').innerHTML=(ES_COTIZ?'Cotización de <b>':'Presupuesto de <b>')+(d.veh||d.placa)+'</b>'+
     (km?' · <b>'+km.toLocaleString('es-PE')+' km</b>':'')+
     '. Elige los servicios y agrega los repuestos: los repuestos van con precio referencial.';
   $('sugs').innerHTML=CATALOGO.map(function(s,i){
@@ -8164,7 +8405,9 @@ function recibir(){
        cliente:v.cliente,tel:v.tel,km:kmIng,creada:Date.now()};
   if(sb&&kmIng)sb.from('vehiculos').update({km_ultimo:kmIng}).eq('placa',v.placa).then(function(){},function(){});
   $('gInfo').innerHTML=v.marca+' '+v.modelo+' · <b class="num">'+v.placa+'</b> · '+v.cliente+' · '+v.tel+
-    (esExpress()
+    (ES_COTIZ
+      ? '<br><span class="eti e3">Cotización indicativa</span> Solo referencial · no entra al taller.'
+      : esExpress()
       ? '<br><span class="eti e2">Express</span> El cliente espera en el taller.'
       : '<br>Daños: <b>'+(danosLista().length?danosLista().join(', '):'ninguno')+'</b> · Fotos: <b>'+FOTOS.length+
         '</b> · Combustible: <b>'+$('cmb').textContent+'</b>');
@@ -8175,6 +8418,7 @@ function recibir(){
      limpia ANTES de pintar el combo, que se arma con MECANICO_OT. */
   LINEAS_SERV=[];LINEAS_REP=[];SEQ_LINEA=0;
   MECANICO_OT='';LAVADOR_OT='';
+  ES_COTIZ=(MODO_REC==='cotiz');
   if($('sintoma'))$('sintoma').value='';
   pintarMecanicos('');
   /* El número lo entrega la base. Mientras tanto NADA debe escribir en
@@ -8212,7 +8456,8 @@ function recibir(){
         guardarOrden();
         sincronizarDesdeBase();
       }
-      if(!abierta){ nueva(); return }
+      /* una cotización no compite con la OT abierta de la placa */
+      if(!abierta||ES_COTIZ){ nueva(); return }
       pregunta('Esta placa ya tiene una orden abierta',
         'La placa <b>'+esc(v.placa)+'</b> está en la <b>'+esc(abierta.numero)+'</b>, '+
         'en estado <b>'+esc(NOMBRE_EST[abierta.estado_taller]||abierta.estado_taller)+'</b>.',
@@ -8228,6 +8473,11 @@ function recibir(){
   HITOS['T_RECIBIDO']=selloHora();
   setEstado('RECIBIDO','Vehículo recibido'+(esExpress()?' · cliente espera':' · constancia por WhatsApp'));
   renderFlujos();
+  if(ES_COTIZ){
+    paso(5);
+    conex('Cotización '+OT_NUM+' · arma los servicios y repuestos');
+    return;
+  }
   if(esExpress()){
     /* no hay constancia que enviar: se va derecho a la orden */
     paso(5);
@@ -8411,30 +8661,30 @@ function setOT(k,nota){
 /* ¿este vehículo ya tiene una orden sin entregar? */
 function ordenAbiertaDe(vehId,cb){
   if(!sb||!vehId){cb(null);return}
-  sb.from('ordenes').select('numero,estado_taller')
+  sinCotiz(sb.from('ordenes').select('numero,estado_taller')
     .eq('vehiculo_id',vehId)
     .in('estado_taller',['RECIBIDO','EN_DIAGNOSTICO','POR_APROBAR','EN_PROCESO',
                          'EN_VENTANILLA','CON_ASESOR','LISTO'])
-    .order('ingreso',{ascending:false}).limit(1)
+    .order('ingreso',{ascending:false}).limit(1))
     .then(function(r){ cb((r.data||[])[0]||null) },function(){ cb(null) });
 }
 function crearOrdenBD(v,kmIng){
   /* segundo cinturón: nunca con la etiqueta local */
   if(OT_PROV){ OT_CREANDO=false; return }
-  sb.from('ordenes').insert({
+  sb.from('ordenes').insert(Object.assign({
     numero:OT_NUM,sede_id:SEDE_ACTIVA,vehiculo_id:v._id,cliente_id:v._cliente_id||null,
     estado:'RECIBIDO',estado_taller:'RECIBIDO',estado_ot:null,km_ingreso:kmIng,
     combustible:$('cmb').textContent,danos:danosLista(),accesorios:accesoriosLista(),
-    recepcion_id:SESION?SESION.id:null,es_prueba:esAdminGeneral()
-  }).select('id').then(function(r){
+    recepcion_id:SESION?SESION.id:null,es_prueba:esPruebaYo()
+  },ES_COTIZ?{es_cotizacion:true}:{})).select('id').then(function(r){
     OT_CREANDO=false;
     if(r.error){
       conex('No se pudo crear la orden: '+r.error.message,true);
       return;
     }
     BORR.borrar();
-    conex('Orden '+OT_NUM+' registrada');
-    auditar('CREA_OT','orden',OT_NUM,v.placa+' · '+kmIng.toLocaleString('es-PE')+' km');
+    conex((ES_COTIZ?'Cotización ':'Orden ')+OT_NUM+' registrada');
+    auditar(ES_COTIZ?'CREA_COTIZACION':'CREA_OT','orden',OT_NUM,v.placa+' · '+kmIng.toLocaleString('es-PE')+' km');
     guardarOrden();
     guardarFlujos();   /* ahora sí: la orden ya existe */
     renderFlujos();
@@ -8450,11 +8700,26 @@ function guardarFlujos(){
   /* Si la orden se está creando, el estado se guardará al terminar.
      Y con la etiqueta local no hay fila que actualizar. */
   if(sb&&OT_NUM&&!OT_CREANDO&&!OT_PROV){
-    var p={estado_taller:EST_TALLER,estado_ot:EST_OT_ACT||null,prelim_rev:PRELIM_REV,tiene_prelim2:TIENE_P2};
+    /* El estado de la OT va aparte y con candado. Si caja cobraba
+       mientras el jefe tenía la orden abierta (o el celular dormido),
+       al mover el estado del taller este equipo mandaba su copia vieja
+       (DEF_APROBADA) y la OT dejaba de estar PAGADA: el tablero la daba
+       por no cobrada y al abrirla salía pagada por la hora de pago.
+       Una OT pagada o anulada ya no se pisa desde acá, y las horas de
+       pago y entrega no se vuelven a sellar en cada guardado. */
+    var p={estado_taller:EST_TALLER,prelim_rev:PRELIM_REV,tiene_prelim2:TIENE_P2};
     if(EST_OT_ACT==='PRELIM_ENVIADA')p.ot_prelim_enviada=new Date().toISOString();
     if(EST_OT_ACT==='DEF_ENVIADA')p.ot_def_enviada=new Date().toISOString();
-    if(EST_OT_ACT==='PAGADA')p.ot_pagada=new Date().toISOString();
-    if(EST_TALLER==='ENTREGADO')p.entregado_el=new Date().toISOString();
+    var numF=OT_NUM, estF=EST_OT_ACT||null, ahoraF=new Date().toISOString();
+    if(estF){
+      var qe=sb.from('ordenes').update({estado_ot:estF}).eq('numero',numF);
+      if(estF!=='PAGADA'&&estF!=='ANULADA')qe=qe.or('estado_ot.is.null,estado_ot.not.in.(PAGADA,ANULADA)');
+      qe.then(function(r){ if(r&&r.error)conex('No se pudo guardar el estado de la OT: '+r.error.message,true) },function(){});
+    }
+    if(estF==='PAGADA')
+      sb.from('ordenes').update({ot_pagada:ahoraF}).eq('numero',numF).is('ot_pagada',null).then(function(){},function(){});
+    if(EST_TALLER==='ENTREGADO')
+      sb.from('ordenes').update({entregado_el:ahoraF}).eq('numero',numF).is('entregado_el',null).then(function(){},function(){});
     /* .select() devuelve las filas afectadas: si no hay ninguna, la orden
        no existe en la base y el cambio se estaba perdiendo en silencio */
     sb.from('ordenes').update(p).eq('numero',OT_NUM).select('id').then(function(r){
@@ -8500,7 +8765,7 @@ function insertarOrden(vehId,cliId){
     numero:OT_NUM,sede_id:SEDE_ACTIVA,vehiculo_id:vehId,cliente_id:cliId||null,
     estado:'RECIBIDO',estado_taller:EST_TALLER,estado_ot:EST_OT_ACT||null,
     km_ingreso:Number(ORD.km)||null,mecanico_nombre:MECANICO_OT||null,
-    total_taller:totalesV2().tot,recepcion_id:SESION?SESION.id:null,es_prueba:esAdminGeneral()
+    total_taller:totalesV2().tot,recepcion_id:SESION?SESION.id:null,es_prueba:esPruebaYo()
   }).select('id').then(function(r){
     if(r.error){conex('No se pudo crear la orden: '+r.error.message,true);return}
     conex('Orden '+OT_NUM+' creada en la base');
@@ -8518,6 +8783,9 @@ function insertarOrden(vehId,cliId){
 }
 function renderFlujos(){
   var c=document.getElementById('gFlujos');if(!c)return;
+  /* la cotización no tiene etapas de taller ni de OT */
+  c.style.display=ES_COTIZ?'none':'';
+  if(ES_COTIZ){ renderPanel(); return }
   /* el taller arranca en REGISTRO: la recepción ya está hecha al llegar acá */
   var tallerAct = EST_TALLER||'RECIBIDO';
   var otAct = EST_OT_ACT||'';
@@ -8692,6 +8960,8 @@ function renderPanel(){
   var ep=$('gPlaca'),ec=$('gCliente');
   if(ep)ep.textContent=dh.placa||'—';
   if(ec)ec.textContent=(dh.cliente||'—')+(dh.veh?' · '+dh.veh:'');
+  cotizRotular(ES_COTIZ);
+  if(ES_COTIZ){ renderPanelCotiz(p); return }
   var sel=PANEL_SEL||pasoPendiente();
   var lista=(sel.f==='taller')?F_TALLER:F_OT;
   var actual=(sel.f==='taller')?(EST_TALLER||'RECIBIDO'):EST_OT_ACT;
@@ -9212,9 +9482,9 @@ function cargarMecanicos(cb){
   if(!sb){cb&&cb();return}
   if(MECS.length&&MECS_SEDE===SEDE_ACTIVA&&!MECS_OTROS){cb&&cb();return}
   MECS_ERR='';
-  var q=sb.from('mecanicos').select('codigo,nombre,tipo,sede_id,sedes(nombre)').eq('activo',true);
+  var q=sb.from('mecanicos').select('codigo,nombre,tipo,sede_id,sedes(nombre)').not('activo','is',false);
   if(!MECS_OTROS)q=q.eq('sede_id',SEDE_ACTIVA);
-  q.order('nombre').limit(400).then(function(r){
+  q.order('nombre').limit(2000).then(function(r){
     if(r.error){
       MECS=[];MECS_ERR=r.error.message;MECS_SEDE=SEDE_ACTIVA;cb&&cb();return;
     }
@@ -9225,7 +9495,7 @@ function cargarMecanicos(cb){
     /* Si este local no tiene gente, ¿hay alguna cargada? La respuesta
        distingue "falta el paso 26" de "falta gente en este local". */
     if(!MECS.length&&MECS_TOTAL<0){
-      sb.from('mecanicos').select('codigo',{count:'exact',head:true}).eq('activo',true)
+      sb.from('mecanicos').select('codigo',{count:'exact',head:true}).not('activo','is',false)
         .then(function(c){MECS_TOTAL=c.count||0;cb&&cb()},function(){MECS_TOTAL=0;cb&&cb()});
       return;
     }
@@ -9347,15 +9617,16 @@ function mecClave(v){
   var s=String(v||''),p=s.split('·');
   return mmLlano(p.length>1?p.slice(1).join('·'):s);
 }
-function cargarCargaMec(cb){
+function cargarCargaMec(cb,sid){
   if(!sb){cb&&cb();return}
+  var S=sid||SEDE_ACTIVA;
   /* Un minuto de caché: el combo se abre muchas veces seguidas y el
      número no cambia entre una y otra. */
-  if(CARGA_MEC_SEDE===SEDE_ACTIVA&&Date.now()-CARGA_MEC_T<60000){cb&&cb();return}
+  if(CARGA_MEC_SEDE===S&&Date.now()-CARGA_MEC_T<60000){cb&&cb();return}
   var q=sb.from('ordenes')
     .select('id,mecanico_nombre,estado_taller,estado_ot'+(HAY_ES_PRUEBA?',es_prueba':''))
     .in('estado_taller',['EN_DIAGNOSTICO','EN_PROCESO'])
-    .eq('sede_id',SEDE_ACTIVA).limit(600);
+    .eq('sede_id',S).limit(600);
   try{ q=sinPruebas(q) }catch(e){}
   q.then(function(r){
     var m={};
@@ -9364,7 +9635,7 @@ function cargarCargaMec(cb){
       var k=mecClave(o.mecanico_nombre);
       if(k)m[k]=(m[k]||0)+1;
     });
-    CARGA_MEC=m;CARGA_MEC_T=Date.now();CARGA_MEC_SEDE=SEDE_ACTIVA;
+    CARGA_MEC=m;CARGA_MEC_T=Date.now();CARGA_MEC_SEDE=S;
     cb&&cb();
   },function(){ cb&&cb() });
 }
@@ -9422,7 +9693,9 @@ function mecPintar(base,filtro){
   dl.innerHTML=l.length
     ? l.map(function(m,i){
         var n=cargaDe(m);
-        var loc=(MECS_OTROS&&m.sedes&&m.sedes.nombre&&m.sede_id!==SEDE_ACTIVA)
+        var loc=(MECS_SEDE==='TODOS')
+          ?' · '+esc((m.sedes&&m.sedes.nombre)||'sin local')
+          :(MECS_OTROS&&m.sedes&&m.sedes.nombre&&m.sede_id!==SEDE_ACTIVA)
           ?' · '+esc(m.sedes.nombre):'';
         return '<button type="button" class="srvOp" '+
           'onclick="mecElegir(&quot;'+base+'&quot;,'+i+')">'+
@@ -9446,7 +9719,8 @@ function mecAbrir(base){
      texto deja la lista en uno solo y no hay cómo cambiarlo. */
   if(h&&h.value&&h.value===t.value)f='';
   /* La carga se pide acá: al abrir, no al pintar la pantalla. */
-  cargarCargaMec(function(){ if(MC[base]&&MC[base].abierta)mecPintar(base,f) });
+  cargarCargaMec(function(){ if(MC[base]&&MC[base].abierta)mecPintar(base,f) },
+    (typeof MECS_SEDE==='number')?MECS_SEDE:null);
   mecPintar(base,f);
 }
 function mecCerrar(base){
@@ -9657,7 +9931,7 @@ function irDiagnostico(){
    quedaba colgado era peor: cualquier guardado posterior escribía
    sobre la orden de antes. */
 function limpiarOrdenEnMemoria(){
-  OT_NUM='';ORD=null;OT_EST='';
+  OT_NUM='';ORD=null;OT_EST='';ES_COTIZ=false;
   EST_TALLER='RECIBIDO';EST_OT_ACT='';
   HITOS={};PRELIM_REV=0;TIENE_P2=false;
   EDITANDO_OT=false;AGREGANDO=false;
@@ -9756,6 +10030,20 @@ function hojaHoyISO(){
    para siempre. Por eso solo ese avisa con una ventana.
    ================================================================= */
 var PTE_SEDE='ACTUAL', PTE=[], PTE_FILTRO='todo', PTE_DIAS=60;
+function abrirPendientes(){
+  var m=document.getElementById('menuEntrada');if(m)m.classList.add('oculto');
+  var pc=document.getElementById('panelCrear');if(pc)pc.classList.add('oculto');
+  var pl=document.getElementById('panelListado');if(pl)pl.classList.add('oculto');
+  var pp=document.getElementById('panelPendientes');if(pp)pp.classList.remove('oculto');
+  cargarSedesTodas(function(){ detectarEsPrueba(function(){ cargarPendientes() }) });
+  try{ ptContador() }catch(e){}
+  if(pp)pp.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function cerrarPendientes(){
+  var pp=document.getElementById('panelPendientes');if(pp)pp.classList.add('oculto');
+  var m=document.getElementById('menuEntrada');if(m)m.classList.remove('oculto');
+  try{ ptContador() }catch(e){}
+}
 /* Antes esto pedía las 600 órdenes MÁS VIEJAS de los últimos 60 días
    y recién después, en el navegador, se quedaba con las pendientes.
    Mientras el piloto tuvo menos de 600 órdenes en la ventana funcionó;
@@ -9790,27 +10078,11 @@ function ptTraer(cols,cb,mal){
   }
   pagina();
 }
-function abrirPendientes(){
-  var m=document.getElementById('menuEntrada');if(m)m.classList.add('oculto');
-  var pc=document.getElementById('panelCrear');if(pc)pc.classList.add('oculto');
-  var pl=document.getElementById('panelListado');if(pl)pl.classList.add('oculto');
-  var pp=document.getElementById('panelPendientes');if(pp)pp.classList.remove('oculto');
-  cargarSedesTodas(function(){ detectarEsPrueba(function(){ cargarPendientes() }) });
-  try{ ptContador() }catch(e){}
-  if(pp)pp.scrollIntoView({behavior:'smooth',block:'start'});
-}
-function cerrarPendientes(){
-  var pp=document.getElementById('panelPendientes');if(pp)pp.classList.add('oculto');
-  var m=document.getElementById('menuEntrada');if(m)m.classList.remove('oculto');
-  try{ ptContador() }catch(e){}
-}
 /* El contador del botón, como el de las bandejas de ventanilla */
 function ptContador(){
   if(!sb||!SESION)return;
-  var desde=new Date(); desde.setDate(desde.getDate()-PTE_DIAS); desde.setHours(0,0,0,0);
-  /* El contador cuenta lo mismo que muestra la bandeja: su local, sin
-     pruebas y sin cortar por la mitad. */
-  ptTraer('id,estado_taller,estado_ot,total_taller,total_cobrado,'+
+  /* cuenta exactamente lo mismo que muestra la bandeja */
+  ptTraer('id,estado_taller,estado_ot,ot_pagada,total_taller,total_cobrado,'+
     (HAY_ES_PRUEBA?'es_prueba,':'')+'mecanico_nombre,'+
     'orden_detalle(adicional,precio_taller,cantidad,anulada)',
     function(filas){
@@ -9829,7 +10101,10 @@ function ptFiltro(f){
   pintarPendientes();
 }
 function ptSinMecanico(o){ return !String(o.mecanico_nombre||'').trim() }
-function ptPagada(o){ return o.estado_ot==='PAGADA' }
+/* Una OT con hora de pago está pagada aunque su estado se haya pisado
+   (pasaba antes de la v243; el paso SQL de la v243 las corrige). */
+function otPagadaBD(o){ return o.estado_ot==='PAGADA'||(!!o.ot_pagada&&o.estado_ot!=='ANULADA') }
+function ptPagada(o){ return otPagadaBD(o) }
 function ptEntregada(o){ return o.estado_taller==='ENTREGADO' }
 function ptPendMec(o){ return ptSinMecanico(o) && (!ptEntregada(o)||ptPagada(o)) }
 /* Pendiente de entregar es solo lo que está cobrado por completo: una
@@ -9854,11 +10129,10 @@ function cargarPendientes(){
     function(filas){
       PTE=filas.filter(function(o){ return ptPendMec(o)||ptPendEnt(o) });
       pintarPendientes();
-    },
-    function(e){
-      if(z)z.innerHTML='<div class="aviso rojo" style="margin:0">No se pudo leer: '+
-        esc((e&&e.message)||'sin conexión con la base')+'</div>';
-    });
+    },function(e){
+    if(z)z.innerHTML='<div class="aviso rojo" style="margin:0">No se pudo leer: '+
+      esc((e&&e.message)||'sin conexión con la base')+'</div>';
+  });
 }
 /* Qué le falta cobrar a la orden: lo que quedó sin pagar del total y
    los adicionales que se sumaron después y nadie aprobó. Es lo que el
@@ -9871,9 +10145,9 @@ function ptCobro(o){
   var montoPend=0;
   pend.forEach(function(l){ montoPend+=(Number(l.precio_taller)||0)*(Number(l.cantidad)||1) });
   var falta=Math.max(0, Math.round((tot-cob)*100)/100);
-  return {pagada:o.estado_ot==='PAGADA', total:tot, cobrado:cob,
+  return {pagada:otPagadaBD(o), total:tot, cobrado:cob,
           falta:falta, adic:pend.length, montoAdic:montoPend,
-          limpia:(o.estado_ot==='PAGADA' && falta<=0 && pend.length===0)};
+          limpia:(otPagadaBD(o) && falta<=0 && pend.length===0)};
 }
 function ptCobroTexto(c){
   if(c.limpia)return '<span class="eti e4">OT cobrada · '+S(Math.round(c.cobrado||c.total))+'</span>';
@@ -9956,17 +10230,43 @@ function pintarPendientes(){
 /* Asignar mecánico sin entrar a la OT: en esta bandeja hay decenas de
    carros a los que solo les falta eso, y abrir cada orden para un dato
    de un toque era el motivo de que nadie lo hiciera. */
+/* Los mecánicos se traen del local de la orden, no del local de quien
+   mira: en "todos los locales", o con un usuario sin local (entra al
+   local 1 por defecto), la bandeja mostraba órdenes de otro local y el
+   combo salía vacío. Si el local de la orden no tiene a nadie, se
+   ofrecen los de todos los locales en vez de cortar ahí. */
+function mecCargarPara(sid,todos,cb){
+  if(!sb){cb&&cb();return}
+  var q=sb.from('mecanicos').select('codigo,nombre,tipo,sede_id,sedes(nombre)').not('activo','is',false);
+  if(!todos)q=q.eq('sede_id',sid);
+  q.order('nombre').limit(2000).then(function(r){
+    MECS=(r.data||[]).sort(function(a,b){
+      return String(a.nombre||'').localeCompare(String(b.nombre||''),'es',{sensitivity:'base'});
+    });
+    MECS_ERR=r.error?r.error.message:'';
+    MECS_SEDE=todos?'TODOS':sid;
+    cb&&cb();
+  },function(){MECS=[];MECS_ERR='sin conexión';MECS_SEDE=todos?'TODOS':sid;cb&&cb()});
+}
 function ptAsignarMec(i,luego){
   var o=PTE[i]; if(!o)return;
   var v=o.vehiculos||{};
+  var sid=o.sede_id||SEDE_ACTIVA;
   function abrir(){
-    if(!MECS.length){
-      aviso('No hay mecánicos cargados para este local. Súbelos desde Datos maestros.');
+    if(!MECS.some(function(m){return m.tipo==='MECANICO'})){
+      if(MECS_SEDE!=='TODOS'){ mecCargarPara(sid,true,function(){ cargarCargaMec(abrir,sid) }); return }
+      aviso(MECS_ERR?'No pude leer los mecánicos: '+MECS_ERR
+        :'No hay ningún mecánico activo en la lista. Créalos en Usuarios → Crear, con perfil Mecánico.');
       return;
     }
+    var nota=(MECS_SEDE==='TODOS')
+      ? '<div class="hint" style="margin:8px 0 0">'+esc(sedeNombrePorId(sid)||'Este local')+
+        ' no tiene mecánicos asignados: salen los de todos los locales. '+
+        'Asígnales su local en Usuarios → Buscar.</div>'
+      : '';
     pregunta('Asignar mecánico',
       '<b>'+esc(v.placa||'—')+'</b> · '+esc(otCorto(o.numero))+'<br>'+
-      esc([v.marca,v.modelo].filter(Boolean).join(' '))+
+      esc([v.marca,v.modelo].filter(Boolean).join(' '))+nota+
       '<div style="margin-top:12px">'+
         mecCampo('ptMecSel','MECANICO',o.mecanico_nombre||'')+'</div>',
       [{t:'Guardar',p:true,cierra:false,fn:function(){
@@ -9986,9 +10286,9 @@ function ptAsignarMec(i,luego){
         }},
        {t:'Cancelar'}]);
   }
-  function listo(){ cargarCargaMec(abrir) }
-  if(MECS.length&&MECS_SEDE===SEDE_ACTIVA)listo();
-  else cargarMecanicos(listo);
+  function listo(){ cargarCargaMec(abrir,sid) }
+  if(MECS.length&&MECS_SEDE===sid)listo();
+  else mecCargarPara(sid,false,listo);
 }
 /* Entrega rápida desde el reporte. Si algo quedó sin cobrar, el aviso
    lo dice con todas sus letras antes de soltar el carro: una vez
@@ -10038,6 +10338,40 @@ function ptAbrir(num){ if(typeof abrirOrden==='function')abrirOrden(num) }
 
 /* ---- el aviso de lo que sí se puede perder ---- */
 var AVISO_PAGADAS_VISTO=false;
+/* Una OT abierta más de 30 días sin cobrar ni entregar es un error
+   que quedó colgado. Se anula sola (no se borra: queda en la bitácora
+   y se puede rastrear). Una vez al día por equipo. */
+var AUTO_ANULA_DIAS=30;
+function autoAnularViejas(){
+  if(!sb||!SESION)return;
+  var hoy=new Date().toISOString().slice(0,10),k='iza_autoanula';
+  try{ if(localStorage.getItem(k)===hoy)return }catch(e){}
+  var corte=new Date(Date.now()-AUTO_ANULA_DIAS*86400000).toISOString();
+  var CERR='("ENTREGADO","ANULADO","CANCELADO")';
+  sb.from('ordenes').select('id,numero,estado_ot,ot_pagada,total_cobrado')
+    .lt('ingreso',corte).not('estado_taller','in',CERR).limit(500)
+    .then(function(r){
+      if(r.error)return;
+      try{ localStorage.setItem(k,hoy) }catch(e){}
+      var l=(r.data||[]).filter(function(o){
+        return o.estado_ot!=='PAGADA'&&o.estado_ot!=='ANULADA'&&!o.ot_pagada&&!(Number(o.total_cobrado)>0);
+      });
+      if(!l.length)return;
+      sb.from('ordenes').update({estado:'ANULADO',estado_taller:'ANULADO',estado_ot:'ANULADA'})
+        .in('id',l.map(function(o){return o.id}))
+        .not('estado_taller','in',CERR).is('ot_pagada',null)
+        .or('estado_ot.is.null,estado_ot.not.in.(PAGADA,ANULADA)')
+        .select('numero').then(function(r2){
+          if(r2.error)return;
+          var ns=(r2.data||[]).map(function(x){return x.numero});
+          if(!ns.length)return;
+          auditar('AUTO_ANULA','orden',ns.length===1?ns[0]:ns.length+' órdenes',
+            'Anulada'+(ns.length===1?'':'s')+' sola'+(ns.length===1?'':'s')+' por abandono (más de '+
+            AUTO_ANULA_DIAS+' días abierta'+(ns.length===1?'':'s')+'): '+ns.join(', ').slice(0,900));
+          conex(ns.length+(ns.length===1?' OT abandonada quedó anulada':' OT abandonadas quedaron anuladas'));
+        },function(){});
+    },function(){});
+}
 function revisarPagadasSinMecanico(){
   if(AVISO_PAGADAS_VISTO)return;
   if(!sb||!SESION)return;
@@ -10274,7 +10608,7 @@ function pintarTaller(){
   if(tt)tt.textContent='Taller '+(tallerTodos()?'· todos los locales':sedeNombrePorId(sedeElegida(TALLER_SEDE)))+' · ocupación';
   var rg=rangoTaller();
   var q=sb.from('ordenes')
-    .select('id,numero,sede_id,estado_taller,estado_ot,total_taller,ingreso,mecanico_nombre,'+
+    .select('id,numero,sede_id,estado_taller,estado_ot,ot_pagada,total_taller,ingreso,mecanico_nombre,'+
             (HAY_ES_PRUEBA?'es_prueba,':'')+'vehiculos(placa,marca,modelo,anio),clientes(nombre,nivel)')
     .not('estado_taller','eq','ANULADO');
   var sid=tallerTodos()?null:sedeElegida(TALLER_SEDE);
@@ -10288,7 +10622,7 @@ function pintarTaller(){
       KAN_T=(r.data||[]).map(function(o){
         var v=o.vehiculos||{},c=o.clientes||{};
         return {id:o.id,ot:o.numero,placa:v.placa||'—',veh:[v.marca,v.modelo,v.anio].filter(Boolean).join(' '),
-          cliente:c.nombre||'—',nivel:c.nivel||'Plata',estado:o.estado_taller||'RECIBIDO',estado_ot:o.estado_ot||'',
+          cliente:c.nombre||'—',nivel:c.nivel||'Plata',estado:o.estado_taller||'RECIBIDO',estado_ot:(otPagadaBD(o)?'PAGADA':(o.estado_ot||'')),
           sede:o.sede_id,prueba:!!o.es_prueba,
           importe:Number(o.total_taller||0),tec:o.mecanico_nombre||'—',ingreso:o.ingreso,
           ingreso:o.ingreso,mins:Math.round((Date.now()-new Date(o.ingreso))/60000)};
@@ -10684,6 +11018,27 @@ function sinTildes(s){
   try{ s=s.normalize('NFD').replace(/[\u0300-\u036f]/g,'') }catch(e){}
   return s;
 }
+/* ¿Ya es cliente del taller? Con el DNI tal cual, con su RUC 10 y sin
+   ceros a la izquierda. */
+function clienteYaPorDoc(doc,cb){
+  if(!sb||!doc){cb(null);return}
+  sb.from('clientes').select('*').in('num_doc',docsEquivalentes(doc)).limit(1)
+    .then(function(r){ cb((r.data||[])[0]||null) },function(){ cb(null) });
+}
+function cliComoPadron(c){
+  return {num_doc:c.num_doc,tipo_doc:c.tipo_doc,nombre:c.razon_social||c.nombre,
+    apellidos:c.apellidos||'',nombres:c.nombres||'',telefono:c.telefono||'',
+    direccion:c.direccion||'',clase:c.razon_social?'Empresa':''};
+}
+function avisoClienteYa(c,doc){
+  var msg=document.getElementById('bdMsg')||document.getElementById('altaMsg');
+  var placa=(($('nvPlaca')||{}).value||'').trim();
+  var txt='<div class="aviso info">Este documento ya es cliente: <b>'+esc(c.nombre||'')+'</b>'+
+    (String(c.num_doc)!==String(doc)?' (está como '+esc(c.tipo_doc||'')+' '+esc(c.num_doc)+')':'')+
+    '. Se cargaron sus datos'+(placa?'; al guardar, el vehículo se agrega a su ficha.':'.')+'</div>';
+  if(msg)msg.innerHTML=txt;
+  conex('Ya es cliente: '+(c.nombre||'')+' · se cargaron sus datos');
+}
 /* Por documento: coincidencia exacta, completa todo de una */
 function padronPorDoc(doc,cb){
   if(!sb||!doc)return cb(null,'sin conexión');
@@ -10712,6 +11067,12 @@ function padronDoc(el){
   var completo=(tp&&tp.value==='RUC')?(d.length===11):(d.length===8);
   var mio=++PAD_DOC_N;
   PAD_DOC_T=setTimeout(function(){
+   /* Primero los clientes del taller y después el padrón. El padrón
+      solo tiene los históricos de Real Systems: un cliente creado acá
+      con DNI no estaba ahí, así que con RUC "jalaba" y con DNI no. */
+   clienteYaPorDoc(d,function(c){
+    if(mio!==PAD_DOC_N)return;
+    if(c){ padronAplicar(cliComoPadron(c),true); avisoClienteYa(c,d); return }
     padronPorDoc(d,function(p,err){
       if(mio!==PAD_DOC_N)return;          /* siguieron escribiendo */
       if(p){
@@ -10725,6 +11086,7 @@ function padronDoc(el){
       conex(err?'No se pudo consultar el padrón · escribe el nombre'
               :'Ese documento no está en el padrón · escribe el nombre');
     });
+   });
   },350);
 }
 /* Por nombre o apellido: sugerencias a partir de dos letras */
@@ -10974,11 +11336,12 @@ function adicDescartada(id){ return !!(ADIC_VISTAS[id]||ADIC_SESION[id]) }
 var ADIC_DIAS=7;
 function cargarAdicVent(cb){
   if(!sb){cb&&cb([]);return}
-  sb.from('ordenes')
+  detectarEsPrueba(function(){
+  sinPruebas(sb.from('ordenes')
     .select('id,numero,ingreso,estado_ot,estado_taller,'+
             'vehiculos(placa,marca,modelo),clientes(nombre)')
     .eq('sede_id',SEDE_ACTIVA)
-    .order('ingreso',{ascending:false}).limit(300)
+    .order('ingreso',{ascending:false}).limit(300))
     .then(function(r){
       var corte=Date.now()-ADIC_DIAS*86400000;
       var ords=(r.data||[]).filter(function(o){
@@ -11025,6 +11388,7 @@ function cargarAdicVent(cb){
           cb&&cb(ADIC_VENT);
         },function(){ADIC_VENT=[];cb&&cb([])});
     },function(){ADIC_VENT=[];cb&&cb([])});
+  });
 }
 /* '' si ventanilla ya no tiene nada que hacer con esa línea. */
 function faltaEnVentanilla(l){
@@ -11277,19 +11641,36 @@ function detectarRecepcion(cb){
     HAY_RECEPCION=!r.error;cb&&cb();
   },function(){ HAY_RECEPCION=false;cb&&cb() });
 }
-var HAY_ES_PRUEBA=null;
-function detectarEsPrueba(cb){
-  if(HAY_ES_PRUEBA!==null||!sb){cb&&cb();return}
-  sb.from('ordenes').select('es_prueba').limit(1).then(function(r){
-    HAY_ES_PRUEBA=!r.error;detectarRecepcion(cb);
-  },function(){ HAY_ES_PRUEBA=false;detectarRecepcion(cb) });
+var HAY_ES_PRUEBA=null,HAY_COTIZ=null;
+/* Lo que registra Juan Manuel son pruebas, entre con el perfil que entre. */
+var NOMBRES_PRUEBA=['JUAN MANUEL ROJAS CHANG'];
+function esPruebaYo(){
+  if(esAdminGeneral())return true;
+  var n=sinTildes((SESION&&SESION.nombre)||'').replace(/\s+/g,' ').trim();
+  return NOMBRES_PRUEBA.indexOf(n)>-1;
 }
+function detectarEsPrueba(cb){
+  if(HAY_ES_PRUEBA!==null||!sb){detectarCotiz(cb);return}
+  sb.from('ordenes').select('es_prueba').limit(1).then(function(r){
+    HAY_ES_PRUEBA=!r.error;detectarCotiz(function(){detectarRecepcion(cb)});
+  },function(){ HAY_ES_PRUEBA=false;detectarCotiz(function(){detectarRecepcion(cb)}) });
+}
+function detectarCotiz(cb){
+  if(HAY_COTIZ!==null||!sb){cb&&cb();return}
+  sb.from('ordenes').select('es_cotizacion').limit(1).then(function(r){
+    HAY_COTIZ=!r.error;cb&&cb();
+  },function(){ HAY_COTIZ=false;cb&&cb() });
+}
+/* Fuera de la operación: las pruebas y las cotizaciones indicativas
+   no salen en tableros, bandejas, alertas ni reportes. */
 /* Con .or() no se puede combinar: dos .or() en la misma consulta se
    estorban. `not.is.true` cubre false y nulo igual, y deja el .or()
    libre para el filtro de cada pantalla. */
 function sinPruebas(q){
-  return HAY_ES_PRUEBA?q.not('es_prueba','is',true):q;
+  if(HAY_ES_PRUEBA)q=q.not('es_prueba','is',true);
+  return sinCotiz(q);
 }
+function sinCotiz(q){ return HAY_COTIZ?q.not('es_cotizacion','is',true):q }
 /* El filtro automático solo alcanza a lo que registró un administrador
    general. Las pruebas viejas, o las hechas con otro usuario, las marca
    a mano el administrador general desde la ficha. */
@@ -12398,6 +12779,7 @@ function armarWA(tipo){
     'No iniciamos ningún trabajo sin su aprobación.';
 }
 function enviarPreliminar(){
+  if(ES_COTIZ){ enviarCotizacion(); return }
   var num=($('waNumPre').value||'').replace(/\D/g,'');
   var hint=$('preHint');
   if(num.length<9){hint.innerHTML='<span style="color:var(--rojo)">Ingresa el celular del cliente (9 dígitos).</span>';return}
@@ -12832,7 +13214,12 @@ function guardarDetalleBD(){
         patch.comprobante_ruc=($('gRuc')?($('gRuc').value.trim()||null):null);
         patch.diagnostico=($('sintoma')?$('sintoma').value.trim():null);
       }
+      /* El total de una OT pagada es el que se cobró: si el jefe
+         la abre después, su copia de las líneas no lo reescribe. */
+      var totT=patch.total_taller; delete patch.total_taller;
       sb.from('ordenes').update(patch).eq('id',oid).then(function(){},function(){});
+      sb.from('ordenes').update({total_taller:totT}).eq('id',oid)
+        .or('estado_ot.is.null,estado_ot.neq.PAGADA').then(function(){},function(){});
     }
   },function(){ fin() });
 }
@@ -13467,7 +13854,7 @@ function anuVentResolver(id,anula){
    ventanilla; el otro es la tarjeta flotante). Tenía el mismo defecto:
    cerraba la solicitud primero y descartaba los errores de la
    anulación, así que la orden podía quedar viva con la solicitud ya
-   cerrada. Se anula primero y se comprueba. */
+   cerrada y el aviso volvía. Se anula primero y se comprueba. */
 function anuVentGuardar(s,anula,nota){
   if(!anula){ anuVentCerrar(s,false,nota); return }
   if(s.tipo==='ORDEN'){
@@ -14123,6 +14510,7 @@ function aseVista(v){
   if(lb)lb.classList.toggle('oculto',v==='cola');
   aseVistaRefrescar();
 }
+/* Nombre propio: aseRefrescar ya existe y es el del editor de líneas. */
 function aseVistaRefrescar(){
   if(ASE_VISTA==='cobradas')cargarAseCobradas(); else pintarAsesor();
 }
@@ -14921,7 +15309,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=247;
+var APP_VER=248;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
