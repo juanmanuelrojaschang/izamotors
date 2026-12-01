@@ -1,4 +1,4 @@
-<!--IZAV:252-->
+<!--IZAV:253-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -642,7 +642,16 @@ body.sinScroll{overflow:hidden}
 .modo4 .cnt,.modo5 .cnt,.modo .cnt{display:inline-block;min-width:17px;height:17px;line-height:17px;margin-left:5px;
   background:var(--rojo);color:#fff;border-radius:9px;font-size:10px;font-weight:800;padding:0 5px}
 .modo4 .cnt:empty,.modo5 .cnt:empty{display:none}
+.modo.modo2{display:grid;grid-template-columns:1fr 1fr;max-width:380px}
 .modo.modo3{display:grid;grid-template-columns:repeat(3,1fr);max-width:460px}
+.chk{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--mudo);cursor:pointer}
+.chk input{width:17px;height:17px;margin:0;accent-color:var(--rojo)}
+.amFila{border-bottom:1px solid var(--borde);padding:11px 0}
+.amFila:last-child{border-bottom:0}
+.amTop{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.amDesc{font-weight:700;flex:1;min-width:160px}
+.amVeces{font-weight:800;color:var(--rojo);white-space:nowrap}
+.amBaja{opacity:.55}
 .modo.modo3 button,.modo.modo3 .pMes{font-size:12.5px;padding:9px 4px}
 /* selector de periodo en dos grupos: arriba lo que corre hasta hoy,
    abajo lo que ya cerró */
@@ -1494,6 +1503,10 @@ tr.sel td{background:var(--rojo-cl)}
             <div style="flex:0 0 auto"><button class="btn chico" onclick="agregarServicio()">Agregar</button></div>
           </div>
           <div class="atajos" id="atajosSrv"></div>
+          <div class="hint" id="servAmanoNota" style="display:none;margin:6px 0 0">
+            Este servicio no está en el catálogo: se guarda como
+            <b>Otro servicio</b> y queda marcado para revisarlo después.
+          </div>
           <div id="servDato"></div>
           <div id="zonaAceite"></div>
         </div>
@@ -1507,6 +1520,11 @@ tr.sel td{background:var(--rojo-cl)}
                  onblur="invCerrar('repRes')">
           <div class="invRes" id="repRes"></div>
         </div>
+        <div class="fila" style="margin:0 0 10px">
+          <button class="btn sec chico" id="fiBtn" onclick="fiAbrir()">
+            ➕ Repuesto fuera de inventario</button>
+        </div>
+        <div id="fiBox" style="display:none;margin:0 0 12px"></div>
         <div class="aviso info" style="font-size:12.5px">Los repuestos van con <b>precio referencial</b>.
           El precio definitivo lo confirma el asesor de servicio con el cliente.</div>
 
@@ -1957,6 +1975,28 @@ tr.sel td{background:var(--rojo-cl)}
   </div>
 </section>
 
+<!-- ================= CREADOS A MANO ================= -->
+<section class="vista" id="v-amano">
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+      <h3 style="margin:0">Creados a mano</h3>
+      <div style="margin:0 0 0 auto"><button class="btn sec chico" onclick="amanoCargar()">Actualizar</button></div>
+    </div>
+    <div class="hint" style="margin:0 0 12px">
+      Servicios y repuestos que se escribieron a mano porque no estaban en el catálogo.
+      Los parecidos van juntos, con las veces que se pidieron.
+      Cuando uno ya entró al catálogo oficial, dale de baja y deja de aparecer.
+    </div>
+    <div class="modo modo2" style="margin-bottom:10px">
+      <button id="amTabS" class="on" onclick="amanoTab('serv')">Servicios<span class="cnt" id="amCntS"></span></button>
+      <button id="amTabR" onclick="amanoTab('rep')">Repuestos<span class="cnt" id="amCntR"></span></button>
+    </div>
+    <label class="chk" style="margin:0"><input type="checkbox" id="amVerBaja"
+      onchange="amanoVerBaja(this.checked)"> Ver también los que ya di de baja</label>
+  </div>
+  <div class="card"><div id="amCuerpo"></div></div>
+</section>
+
 <!-- ================= PRODUCTIVIDAD ================= -->
 <section class="vista" id="v-productividad">
   <div class="card">
@@ -2243,7 +2283,8 @@ var MODULOS={
     {v:'taller',t:'Estado del taller'},
     {v:'tienda',t:'Estado de ventanilla'},
     {v:'bitacora',t:'Bitácora y transacciones'},
-    {v:'hoja',t:'Hoja de servicios'}]},
+    {v:'hoja',t:'Hoja de servicios'},
+    {v:'amano',t:'Creados a mano'}]},
   configuracion:{t:'Configuración',vistas:[
     {v:'usuarios',t:'Usuarios y permisos'},
     {v:'importar',t:'Datos maestros'}]}
@@ -2632,7 +2673,7 @@ function ir(v,atras){
 
   window.scrollTo(0,0);
   try{pintarAtras()}catch(e){}
-  if(v==='recepcion')segEntrada();if(v==='bitacora'){cargarAuditoria();if(BIT_TAB==='anul')bitTab('anul');}if(v==='usuarios'){cargarUsuarios();}if(v==='ventanilla')pintarVentanilla();if(v==='asesor')pintarAsesor();if(v==='caja')pintarCaja();if(v==='taller')abrirTaller();if(v==='tienda')abrirTienda();if(v==='productividad')abrirProductividad();if(v==='rankings')abrirRankings();if(v==='hoja')abrirHoja();if(v==='cliente')clienteEntrada();if(v==='importar')impRender();
+  if(v==='recepcion')segEntrada();if(v==='bitacora'){cargarAuditoria();if(BIT_TAB==='anul')bitTab('anul');}if(v==='usuarios'){cargarUsuarios();}if(v==='ventanilla')pintarVentanilla();if(v==='asesor')pintarAsesor();if(v==='caja')pintarCaja();if(v==='taller')abrirTaller();if(v==='tienda')abrirTienda();if(v==='productividad')abrirProductividad();if(v==='rankings')abrirRankings();if(v==='amano')abrirAmano();if(v==='hoja')abrirHoja();if(v==='cliente')clienteEntrada();if(v==='importar')impRender();
 }
 function $(i){return document.getElementById(i)}
 function S(n){return 'S/ '+Number(n||0).toLocaleString('es-PE',{maximumFractionDigits:0})}
@@ -2648,13 +2689,13 @@ try{ sb=supabase.createClient(SB_URL,SB_KEY); }catch(e){ console.error('Supabase
 
 var ROLES={
   admin_general:{t:'Administrador General', d:'Todos los locales, configuración completa',
-                 vistas:['recepcion','taller','tienda','ventanilla','asesor','caja','productividad','rankings','bitacora','hoja','usuarios','importar']},
+                 vistas:['recepcion','taller','tienda','ventanilla','asesor','caja','productividad','rankings','bitacora','hoja','amano','usuarios','importar']},
   admin_local:  {t:'Administrador Local',   d:'Su local completo; edita los usuarios de su local',
-                 vistas:['recepcion','taller','tienda','ventanilla','asesor','caja','productividad','rankings','bitacora','hoja','usuarios']},
+                 vistas:['recepcion','taller','tienda','ventanilla','asesor','caja','productividad','rankings','bitacora','hoja','amano','usuarios']},
   jefe_taller:  {t:'Jefe de Taller',        d:'Recepción y piso de su local',
-                 vistas:['recepcion','taller','tienda','productividad','rankings','bitacora','hoja']},
+                 vistas:['recepcion','taller','tienda','productividad','rankings','bitacora','hoja','amano']},
   ventanilla:   {t:'Ventanilla',            d:'Valida stock, codifica y arma la OT final',
-                 vistas:['ventanilla','taller','tienda','productividad','rankings','bitacora','hoja']},
+                 vistas:['ventanilla','taller','tienda','productividad','rankings','bitacora','hoja','amano']},
   asesor:       {t:'Asesor de Servicio',    d:'Cierra con el cliente y cobra con tarjeta',
                  vistas:['asesor','taller','tienda','productividad','rankings','bitacora','hoja']},
   caja:         {t:'Caja',                  d:'Valida el cobro y emite el comprobante',
@@ -3145,11 +3186,17 @@ var SRV_SEL=null;
 /* "Frecuentes" no es una categoría del catálogo: es una marca.
    Un servicio vive en su familia real y además puede ser frecuente,
    que es como se agrupa en la estadística. */
+/* Cajón de lo escrito a mano. Va aparte de FAM_OTROS ("Mano de obra"),
+   que es para el servicio que SÍ está en el catálogo pero cuya familia
+   no se puede determinar. Mezclarlos ensuciaría esa familia con texto
+   libre, que es justo lo que no se quiere. */
+var FAM_AMANO='Otro servicio';
 function srvFamilias(){
   var f={};
   SERVICIOS.forEach(function(s){if(s.categoria)f[s.categoria]=1});
   var l=Object.keys(f).sort();
   if(SERVICIOS.some(function(s){return s.frecuente}))l.unshift(FAM_RECURRENTE);
+  l.push(FAM_AMANO);          /* siempre al final: es la salida, no la entrada */
   return l;
 }
 function srvDeFamilia(fam){
@@ -3264,6 +3311,9 @@ if(window.visualViewport){
 }
 window.addEventListener('resize',srvAcomodarLista);
 function srvAbrir(){
+  /* escribiendo a mano no hay lista que abrir: el catálogo no tiene
+     nada que sugerir para algo que justamente no está en él */
+  if(srvAmano()){ srvModoAmano(); return }
   SRV_ABIERTA=true;
   var c=$('servFam'), d=$('servDesc'), v=d?d.value:'';
   /* Si lo que está escrito es un servicio ya elegido, filtrar por ese
@@ -3314,8 +3364,31 @@ function srvElegir(cod){
      propia lista de repuestos según el vehículo. */
   if(mmEsServicio(s.descripcion)){ mmPrecargar(); return }
 }
+function srvAmano(){ return ($('servFam')&&$('servFam').value)===FAM_AMANO }
+/* El campo de escribir se activa recién al elegir "Otro servicio":
+   antes de eso la descripción sigue siendo una lista del catálogo. */
+function srvModoAmano(){
+  var on=srvAmano(), d=$('servDesc'), dl=$('servLista'), z=$('servAmanoNota');
+  if(d){
+    d.placeholder=on?'Escribe el servicio que no está en el catálogo'
+                    :'Toca para ver la lista o escribe';
+  }
+  if(on&&dl)dl.classList.remove('on');
+  if(z)z.style.display=on?'':'none';
+}
 function srvFamilia(fam){
   var d=$('servDesc');
+  if(fam===FAM_AMANO){
+    /* se entra a escribir en limpio: lo que estuviera elegido del
+       catálogo no tiene nada que ver con lo que se va a teclear */
+    if(d)d.value='';
+    SRV_SEL=null; srvDato();
+    var pr=$('servPrecio'); if(pr)pr.value='';
+    srvModoAmano();
+    if(d)d.focus();
+    return;
+  }
+  srvModoAmano();
   if(d&&SRV_SEL&&srvFamiliaDe(SRV_SEL)!==fam&&SRV_SEL.categoria!==fam){d.value='';SRV_SEL=null;srvDato()}
   /* Al entrar a Mantenimiento queda puesto el mayor, que es el caso
      normal. No dispara el precargado: eso pasa al tocarlo en la lista
@@ -3331,6 +3404,9 @@ function srvFamilia(fam){
 /* Al escribir: si lo tecleado coincide con un servicio, se fija
    la selección y se rellena la familia hacia arriba. */
 function srvEscribe(v){
+  /* a mano, lo que se teclea es el servicio: que el catálogo no se lo
+     apropie a media palabra */
+  if(srvAmano()){ srvXver(); return }
   var t=mmLlano(v);
   var s=SERVICIOS.filter(function(x){return mmLlano(x.descripcion)===t})[0];
   if(!s){
@@ -3757,7 +3833,93 @@ function mmPedirModelo(marca,modelo,filas){
       }},
      {t:'Cancelar',fn:pregCerrar}]);
 }
+/* ============================================================
+   REPUESTO FUERA DE INVENTARIO · lo carga el jefe de taller
+   Van todos los campos menos el código: ese lo pone ventanilla
+   cuando la pieza llega, y hasta que no esté la OT no se cierra.
+   ============================================================ */
+var FI_UNIDADES=['UND','JGO','LT','GL','MT','KG','PAR','CJA'];
+function fiAbrir(){
+  var z=$('fiBox'); if(!z)return;
+  if(z.style.display!=='none'){ fiCerrar(); return }
+  z.style.display='';
+  z.innerHTML=
+    '<div class="srvBox">'+
+    '<div class="fila" style="align-items:flex-end">'+
+      '<div style="flex:2;min-width:200px"><label style="margin:0 0 4px">Descripción</label>'+
+        '<input id="fiDesc" autocomplete="off" placeholder="Qué es la pieza"></div>'+
+      '<div style="flex:1;min-width:120px"><label style="margin:0 0 4px">Marca</label>'+
+        '<input id="fiMarca" autocomplete="off" placeholder="opcional"></div>'+
+      '<div style="flex:1;min-width:120px"><label style="margin:0 0 4px">Modelo</label>'+
+        '<input id="fiModelo" autocomplete="off" placeholder="opcional"></div>'+
+    '</div>'+
+    '<div class="fila" style="align-items:flex-end;margin-top:8px">'+
+      '<div style="flex:0 1 110px;min-width:92px"><label style="margin:0 0 4px">Unidad</label>'+
+        '<select id="fiUnidad">'+FI_UNIDADES.map(function(u){
+          return '<option value="'+u+'">'+u+'</option>'}).join('')+'</select></div>'+
+      '<div style="flex:0 1 100px;min-width:84px"><label style="margin:0 0 4px">Cantidad</label>'+
+        '<input id="fiCant" type="number" min="1" step="1" value="1"></div>'+
+      '<div style="flex:0 1 120px;min-width:92px"><label style="margin:0 0 4px">Precio</label>'+
+        '<input id="fiPrecio" type="number" min="0" step="0.01" placeholder="0"></div>'+
+      '<div style="flex:0 0 auto"><button class="btn chico" onclick="fiAgregar()">Agregar</button></div>'+
+      '<div style="flex:0 0 auto"><button class="btn sec chico" onclick="fiCerrar()">Cancelar</button></div>'+
+    '</div>'+
+    '<div class="hint" style="margin:8px 0 0">El <b>código de almacén no va acá</b>: '+
+      'lo pone ventanilla cuando reciba o compre la pieza. '+
+      'La OT no se puede cerrar hasta que lo tenga.</div>'+
+    '<div id="fiMsg"></div>'+
+    '</div>';
+  var d=$('fiDesc'); if(d)d.focus();
+}
+function fiCerrar(){
+  var z=$('fiBox'); if(!z)return;
+  z.style.display='none'; z.innerHTML='';
+}
+function fiAgregar(){
+  function val(id){ var e=$(id); return e?String(e.value||'').trim():'' }
+  var desc=val('fiDesc').replace(/\s+/g,' ');
+  if(desc.length<4){aviso('Escribe la pieza con un poco más de detalle.');return}
+  var pr=Number(val('fiPrecio'))||0;
+  if(!(pr>0)){aviso('Ponle precio a la pieza.');return}
+  var cant=Math.max(1,Math.round(Number(val('fiCant'))||1));
+  var marca=val('fiMarca').toUpperCase(), modelo=val('fiModelo').toUpperCase();
+  if(LINEAS_REP.filter(function(l){return mmLlano(l.desc)===mmLlano(desc)}).length){
+    aviso('Esa pieza ya está en el presupuesto.');return;
+  }
+  LINEAS_REP.push({codigo:'',codigo2:'',desc:desc,precio:pr,cant:cant,
+    marca:marca,modelo:modelo,ubicacion:'',unidad:val('fiUnidad')||'UND',
+    a_mano:true,fuera_inv:true});
+  auditar('REPUESTO_FUERA_INV','orden',OT_NUM,desc+' · '+cant+'x '+S(pr),pr*cant);
+  fiCerrar();
+  pintarPresupuestoLista();
+  conex(desc+' agregado · ventanilla le pondrá el código');
+}
+/* Un servicio que no está en el catálogo. No inventa código de
+   catálogo: lleva uno propio para poder agruparlos después, y la marca
+   a_mano para el reporte de los que más se repiten. */
+var SEQ_AMANO=0;
+function agregarServicioAmano(){
+  var d=$('servDesc'),pe=$('servPrecio');
+  var desc=((d&&d.value)||'').trim().replace(/\s+/g,' ');
+  if(desc.length<4){aviso('Escribe el servicio con un poco más de detalle.');return}
+  var pr=pe&&pe.value!==''?Number(pe.value):0;
+  if(!(pr>0)){aviso('Ponle precio al servicio.');return}
+  var repe=LINEAS_SERV.filter(function(l){
+    return mmLlano(l.desc)===mmLlano(desc)||mmLlano(l.desc)===mmLlano(FAM_AMANO+' · '+desc);
+  }).length;
+  if(repe){aviso('Ese servicio ya está en el presupuesto.');return}
+  LINEAS_SERV.push({codigo:'AMANO-'+(++SEQ_AMANO),codigo2:'',
+    desc:desc,precio:pr,precio_base:pr,cant:1,
+    categoria:FAM_AMANO,a_mano:true});
+  if(d)d.value='';
+  if(pe)pe.value='';
+  SRV_SEL=null; srvDato();
+  auditar('SERVICIO_A_MANO','orden',OT_NUM,desc+' · '+S(pr),pr);
+  pintarPresupuestoLista();
+  conex('Agregado como '+FAM_AMANO.toLowerCase());
+}
 function agregarServicio(){
+  if(srvAmano()){ agregarServicioAmano(); return }
   var s=SRV_SEL;
   if(!s){
     var v=($('servDesc')&&$('servDesc').value||'').trim();
@@ -3884,8 +4046,13 @@ function pintarPresupuestoLista(){
     filas+='<tr><td colspan="5" style="padding-top:12px"><b class="cond" style="font-size:14px">Repuestos y accesorios</b>'+
       ' <span class="hint" style="margin:0">precio referencial</span></td></tr>';
     filas+=LINEAS_REP.map(function(l,i){
+      /* fuera de inventario: se avisa acá mismo que la OT no cierra
+         hasta que ventanilla le ponga el código */
+      var pie=[l.marca,l.modelo].filter(Boolean).join(' · ');
+      if(l.a_mano&&!l.codigo)
+        pie=(pie?pie+' · ':'')+'<b style="color:var(--rojo)">fuera de inventario · falta código</b>';
       return '<tr><td>'+l.desc+
-      ((l.marca||l.modelo)?'<div class="hint" style="margin:2px 0 0">'+[l.marca,l.modelo].filter(Boolean).join(' · ')+'</div>':'')+'</td>'+
+      (pie?'<div class="hint" style="margin:2px 0 0">'+pie+'</div>':'')+'</td>'+
       '<td class="der">'+pasoCant('cantRepuestoPaso',i,l.cant)+'</td>'+
       '<td class="der"><input class="pu" type="number" min="0" step="0.01" value="'+l.precio+'" '+
         'oninput="precioRepuesto('+i+',this.value)"></td>'+
@@ -6673,11 +6840,13 @@ function cargarLineasOrden(ordenId,cb){
       if(l.tipo==='MO')
         LINEAS_SERV.push({codigo:l.cod_alm||'',codigo2:l.cod2||'',
           desc:l.desc,precio:l.final||l.precio,cant:l.cant||1,
+          a_mano:!!l.amano,
           adic:l.adic||'',id_bd:l.id,de_vent:dv,seq:l.seq||0});
       else if(l.incluir)
         LINEAS_REP.push({codigo:l.cod_alm||'',codigo2:l.cod2||'',
           desc:l.desc,precio:l.final||l.precio,cant:l.cant||1,
           marca:l.marca||'',modelo:l.modelo||'',ubicacion:l.ubic||'',
+          a_mano:!!l.amano,unidad:l.unidad||'',
           adic:l.adic||'',id_bd:l.id,de_vent:dv,seq:l.seq||0});
     });
     /* el contador sigue donde quedó la orden, no desde cero */
@@ -7253,6 +7422,62 @@ function enviarCotizacion(){
      navegador puede congelar la página */
   cerrarCotizacion(num);
   abrirWhatsApp(num,texto);
+}
+/* ============================================================
+   CERRAR LA OT · el código de almacén es la última condición
+   Cobrar se puede sin código: el cliente no tiene por qué esperar a
+   que almacén termine su trabajo. Cerrar no, porque una orden
+   entregada ya no se toca y la pieza quedaría sin rastro.
+   Se pregunta a la BASE, no a la pantalla: quien entrega el auto casi
+   nunca es quien codificó, y su copia local puede ser vieja.
+   ============================================================ */
+function repuestosSinCodigoPorId(ordenId,cb){
+  if(!sb||!ordenId){cb([],'sin base');return}
+  sb.from('orden_detalle')
+    .select('descripcion,codigo_almacen,cantidad,cobrado,anulada,tipo')
+    .eq('orden_id',ordenId).eq('tipo','REP')
+    .limit(500).then(function(rd){
+      if(rd.error){cb([],rd.error.message);return}
+      cb((rd.data||[]).filter(function(l){
+        return l.cobrado!==false && !l.anulada &&
+               !String(l.codigo_almacen||'').trim();
+      }),'');
+    },function(){ cb([],'sin conexión') });
+}
+function repuestosSinCodigo(cb){
+  if(!sb||!ORD){cb([],'sin base');return}
+  sb.from('ordenes').select('id').eq('numero',OT_NUM).maybeSingle().then(function(r){
+    if(r.error||!r.data){cb([],'no se pudo leer la orden');return}
+    repuestosSinCodigoPorId(r.data.id,cb);
+  },function(){ cb([],'sin conexión') });
+}
+/* El mismo aviso, lo pida el taller o el reporte de pendientes. */
+function avisoSinCodigo(faltan){
+  aviso('<b>Falta el código de almacén de '+faltan.length+' repuesto'+
+    (faltan.length===1?'':'s')+':</b>'+
+    '<ul style="margin:8px 0 0;padding-left:18px">'+
+    faltan.slice(0,8).map(function(l){
+      return '<li>'+esc(l.descripcion||'(sin descripción)')+'</li>';
+    }).join('')+
+    (faltan.length>8?'<li>y '+(faltan.length-8)+' más</li>':'')+
+    '</ul>'+
+    '<div style="margin-top:10px">La orden ya está cobrada: eso no cambia. '+
+    'Pero no se puede cerrar hasta que ventanilla los codifique, '+
+    'porque una orden entregada ya no se toca.</div>',
+    'Todavía no se puede cerrar');
+}
+function cerrarOT(){
+  repuestosSinCodigo(function(faltan,err){
+    if(err){
+      /* sin poder comprobar no se entrega a ciegas: una orden
+         entregada ya no se corrige */
+      aviso('No pude comprobar los códigos de almacén ('+err+'). '+
+            'Volvé a intentar en un momento.','No se registró la entrega');
+      return;
+    }
+    if(faltan.length){ avisoSinCodigo(faltan); return }
+    setTaller('ENTREGADO','Vehículo entregado');
+  });
 }
 function cerrarCotizacion(num){
   if(!LINEAS_SERV.length&&!LINEAS_REP.length){
@@ -7976,6 +8201,24 @@ function impPaginar(tabla,campos,filtros,pag,acum,cb){
 }
 function impBajar(que){
   impBajarDatos(que,function(filas,hoja){
+    /* Los dos archivos del catálogo bajan con una hoja aparte de lo que
+       se escribió a mano: las piezas fuera de inventario en el de
+       stock, los servicios que no existían en el de servicios. Es la
+       lista para decidir cuáles pasan al catálogo oficial. */
+    if(que==='stock'){
+      impCreadas(function(creadas){
+        impExcel(filas,hoja,'IZA-'+que+'-vigente',
+                 [{hoja:'Creadas a mano',filas:creadas}]);
+      });
+      return;
+    }
+    if(que==='servicios'){
+      impCreadosMO(function(creados){
+        impExcel(filas,hoja,'IZA-'+que+'-vigente',
+                 [{hoja:'Creados a mano',filas:creados}]);
+      });
+      return;
+    }
     impExcel(filas,hoja,'IZA-'+que+'-vigente');
   });
 }
@@ -8052,13 +8295,280 @@ function impBajarDatos(que,entregar){
     entregar(filas,'Repuestos');
   });
 }
-function impExcel(filas,hoja,nombre){
+/* Admite varias hojas: `extra` es [{hoja:'Creadas',filas:[...]}, …].
+   Una hoja vacía no se agrega, para no bajar pestañas en blanco. */
+function impExcel(filas,hoja,nombre,extra){
   if(!filas.length){impMsg('No hay nada que descargar.',true);return}
   var hoy=new Date().toISOString().slice(0,10);
   var wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(filas),hoja);
+  var mas=0;
+  (extra||[]).forEach(function(h){
+    if(!h||!h.filas||!h.filas.length)return;
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(h.filas),h.hoja);
+    mas+=h.filas.length;
+  });
   XLSX.writeFile(wb,nombre+'-'+hoy+'.xlsx');
-  impMsg('✓ '+filas.length+' filas descargadas.');
+  impMsg('✓ '+filas.length+' filas descargadas'+
+         (mas?' · '+mas+' en hojas aparte':'')+'.');
+}
+/* ============================================================
+   REPUESTOS CREADOS FUERA DE INVENTARIO
+   No se dan de alta en el catálogo a propósito: la importación apaga
+   todo lo que no viene en el archivo, así que una pieza creada por la
+   app duraría hasta la próxima carga. Viajan en una hoja aparte para
+   validar en Real Systems si se incorporaron.
+   ============================================================ */
+/* ============================================================
+   REPORTE · CREADOS A MANO
+   Junta lo que se escribió a mano porque no estaba en el catálogo,
+   agrupado por descripción parecida y con las veces que se pidió. El
+   que más se repite va primero: es el candidato a entrar al catálogo.
+   Dar de baja no borra nada —la línea de la OT queda igual— solo
+   marca que esa creación ya se resolvió, para que deje de aparecer.
+   ============================================================ */
+var AM_TAB='serv',AM_VER_BAJA=false,AM_DATOS={serv:null,rep:null},AM_ERR='';
+function amanoTab(t){
+  AM_TAB=t;
+  if($('amTabS'))$('amTabS').classList.toggle('on',t==='serv');
+  if($('amTabR'))$('amTabR').classList.toggle('on',t==='rep');
+  amanoPintar();
+}
+function amanoVerBaja(v){ AM_VER_BAJA=!!v; amanoPintar() }
+function amanoPuedeBaja(){ return esAdminTaller() }
+function abrirAmano(){
+  if($('amVerBaja'))$('amVerBaja').checked=AM_VER_BAJA;
+  amanoTab(AM_TAB);
+  detectarEsPrueba(function(){ amanoCargar() });
+}
+/* Normaliza para juntar parecidos: sin tildes, sin signos, sin
+   espacios de más. "Destrabar seguro de  puerta." y "destrabar seguro
+   de puerta" son la misma creación. */
+function amanoClave(d){
+  return mmLlano(String(d||'').replace(/[.,;:()º°"']/g,' ').replace(/\s+/g,' ').trim());
+}
+function amanoCargar(){
+  var z=$('amCuerpo'); if(!z)return;
+  if(HAY_AMANO===false){
+    AM_DATOS={serv:[],rep:[]};
+    AM_ERR='falta el paso 65 en esta base: la columna a_mano todavía no existe';
+    amanoPintar();return;
+  }
+  z.innerHTML='<div class="hint">Consultando la base…</div>';
+  AM_ERR='';
+  var cols='id,descripcion,cantidad,precio_taller,precio_caja,codigo_almacen,'+
+           'tipo,anulada,agregado_por,creado,oficializado,'+
+           'ordenes!inner(numero,sede_id,ingreso,estado_taller)';
+  sb.from('orden_detalle').select(cols)
+    .eq('a_mano',true)
+    .order('creado',{ascending:false}).limit(4000)
+    .then(function(r){
+      if(r.error){
+        /* sin la columna de baja igual se puede mostrar el reporte */
+        if(/oficializado/i.test(r.error.message||'')){
+          amanoCargarSinBaja();return;
+        }
+        AM_DATOS={serv:[],rep:[]};AM_ERR=r.error.message;amanoPintar();return;
+      }
+      amanoAgrupar(r.data||[],true);
+    },function(){ AM_DATOS={serv:[],rep:[]};AM_ERR='sin conexión';amanoPintar() });
+}
+var AM_HAY_BAJA=true;
+function amanoCargarSinBaja(){
+  AM_HAY_BAJA=false;
+  sb.from('orden_detalle')
+    .select('id,descripcion,cantidad,precio_taller,precio_caja,codigo_almacen,'+
+            'tipo,anulada,agregado_por,creado,'+
+            'ordenes!inner(numero,sede_id,ingreso,estado_taller)')
+    .eq('a_mano',true)
+    .order('creado',{ascending:false}).limit(4000)
+    .then(function(r){
+      if(r.error){AM_DATOS={serv:[],rep:[]};AM_ERR=r.error.message;amanoPintar();return}
+      amanoAgrupar(r.data||[],false);
+    },function(){ AM_DATOS={serv:[],rep:[]};AM_ERR='sin conexión';amanoPintar() });
+}
+function amanoAgrupar(filas,conBaja){
+  var g={serv:{},rep:{}};
+  filas.forEach(function(l){
+    if(l.anulada)return;
+    if((l.ordenes||{}).estado_taller==='ANULADO')return;
+    var cual=(l.tipo==='MO')?'serv':'rep';
+    var k=amanoClave(l.descripcion); if(!k)return;
+    var m=g[cual];
+    if(!m[k])m[k]={d:l.descripcion,n:0,monto:0,ids:[],ots:[],locales:{},
+                   desde:'',hasta:'',baja:false,codigos:{}};
+    var x=m[k],c=Number(l.cantidad)||1,
+        pr=Number(l.precio_caja||l.precio_taller||0),
+        f=String(l.creado||(l.ordenes||{}).ingreso||'').slice(0,10);
+    x.n+=c; x.monto+=pr*c; x.ids.push(l.id);
+    if(conBaja&&l.oficializado)x.baja=true;
+    var num=(l.ordenes||{}).numero||'';
+    if(num&&x.ots.indexOf(num)<0&&x.ots.length<20)x.ots.push(num);
+    x.locales[sedeNombrePorId((l.ordenes||{}).sede_id)||'—']=1;
+    var cod=String(l.codigo_almacen||'').trim();
+    if(cod)x.codigos[cod]=1;
+    if(f){ if(!x.desde||f<x.desde)x.desde=f; if(f>x.hasta)x.hasta=f }
+  });
+  function lista(m){
+    return Object.keys(m).map(function(k){return m[k]})
+      .sort(function(a,b){return (a.baja?1:0)-(b.baja?1:0)||b.n-a.n||b.monto-a.monto});
+  }
+  AM_DATOS={serv:lista(g.serv),rep:lista(g.rep)};
+  amanoPintar();
+}
+function amanoPintar(){
+  var z=$('amCuerpo'); if(!z)return;
+  var l=AM_DATOS[AM_TAB];
+  var cs=$('amCntS'),cr=$('amCntR');
+  function vivos(a){ return (a||[]).filter(function(x){return !x.baja}).length }
+  if(cs)cs.textContent=AM_DATOS.serv?(vivos(AM_DATOS.serv)||''):'';
+  if(cr)cr.textContent=AM_DATOS.rep?(vivos(AM_DATOS.rep)||''):'';
+  if(AM_ERR){
+    z.innerHTML='<div class="aviso rojo" style="margin:0">No se pudo armar el reporte: '+
+      esc(AM_ERR)+'</div>';
+    return;
+  }
+  if(!l){ z.innerHTML='<div class="hint">Consultando la base…</div>'; return }
+  var ver=l.filter(function(x){return AM_VER_BAJA||!x.baja});
+  if(!ver.length){
+    z.innerHTML='<div class="vacio" style="padding:22px 0"><b>Nada escrito a mano</b>'+
+      (AM_TAB==='serv'
+        ? 'Todos los servicios salieron del catálogo.'
+        : 'Todos los repuestos salieron del inventario.')+'</div>';
+    return;
+  }
+  var puede=amanoPuedeBaja();
+  z.innerHTML=ver.map(function(x,i){
+    var idx=l.indexOf(x);
+    var cods=Object.keys(x.codigos);
+    return '<div class="amFila'+(x.baja?' amBaja':'')+'">'+
+      '<div class="amTop">'+
+        '<span class="amDesc">'+esc(x.d)+
+          (x.baja?' <span class="eti e1">dado de baja</span>':'')+'</span>'+
+        '<span class="amVeces">'+x.n+'× · '+S(Math.round(x.monto))+'</span>'+
+      '</div>'+
+      '<div class="hint" style="margin:3px 0 0">'+
+        'promedio '+S(Math.round(x.monto/x.n))+' · '+
+        Object.keys(x.locales).join(', ')+' · '+
+        (x.desde===x.hasta?x.desde:x.desde+' al '+x.hasta)+
+        (cods.length?' · cód. '+esc(cods.join(', ')):'')+
+      '</div>'+
+      '<div class="hint" style="margin:3px 0 0;font-size:11px">'+
+        esc(x.ots.map(otCorto).join(' · '))+'</div>'+
+      (puede
+        ? '<div style="margin-top:7px">'+
+          (x.baja
+            ? '<button class="btn sec chico" style="min-height:34px;padding:0 10px" '+
+              'onclick="amanoAlta('+idx+')">Volver a la lista</button>'
+            : '<button class="btn sec chico" style="min-height:34px;padding:0 10px" '+
+              'onclick="amanoBaja('+idx+')">Dar de baja</button>')+
+          '</div>'
+        : '')+
+    '</div>';
+  }).join('');
+}
+function amanoBaja(i){
+  var x=AM_DATOS[AM_TAB][i]; if(!x)return;
+  confirmar('<b>'+esc(x.d)+'</b> se pidió '+x.n+' vez'+(x.n===1?'':'ces')+'.\n\n'+
+    '¿Ya entró al catálogo oficial? Deja de aparecer en esta lista. '+
+    'Las OT donde se usó no cambian.',function(){ amanoMarcar(i,true) },'Dar de baja');
+}
+function amanoAlta(i){ amanoMarcar(i,false) }
+function amanoMarcar(i,valor){
+  var x=AM_DATOS[AM_TAB][i]; if(!x||!sb)return;
+  if(!AM_HAY_BAJA){
+    aviso('Para dar de baja falta el paso 65 en esta base: la columna '+
+          '<b>oficializado</b> todavía no existe.','No se pudo guardar');
+    return;
+  }
+  sb.from('orden_detalle').update({oficializado:valor})
+    .in('id',x.ids).select('id').then(function(r){
+      if(r&&r.error){
+        aviso('No se pudo guardar: '+r.error.message);return;
+      }
+      if(!r||!r.data||!r.data.length){
+        aviso('No se guardó: no cambió ninguna línea. Actualizá y probá de nuevo.');
+        return;
+      }
+      x.baja=valor;
+      try{ auditar(valor?'AMANO_BAJA':'AMANO_ALTA',
+        AM_TAB==='serv'?'servicio':'repuesto',x.d,
+        (valor?'Oficializado · ':'Vuelto a la lista · ')+x.n+' pedido(s)') }catch(e){}
+      conex(valor?'Dado de baja · '+x.d:'De vuelta en la lista');
+      amanoPintar();
+    },function(){ aviso('Sin conexión: no se guardó.') });
+}
+/* Los servicios escritos a mano van agrupados, no línea por línea: lo
+   que sirve para decidir si entran al catálogo es cuántas veces se
+   pidió cada uno. El que más se repite es el primero de la lista. */
+function impCreadosMO(cb){
+  if(HAY_AMANO!==true){cb([]);return}
+  sb.from('orden_detalle')
+    .select('descripcion,cantidad,precio_taller,precio_caja,anulada,creado,oficializado,'+
+            'ordenes!inner(numero,ingreso,sede_id,estado_taller)')
+    .eq('tipo','MO').eq('a_mano',true)
+    .order('creado',{ascending:false}).limit(3000)
+    .then(function(r){
+      if(r.error){cb([]);return}
+      var m={};
+      (r.data||[]).filter(function(l){
+        /* los dados de baja ya entraron al catálogo: no vuelven a bajar */
+        return !l.anulada && !l.oficializado &&
+               (l.ordenes||{}).estado_taller!=='ANULADO';
+      }).forEach(function(l){
+        var k=amanoClave(l.descripcion||'');if(!k)return;
+        if(!m[k])m[k]={d:l.descripcion,n:0,monto:0,ots:[],locales:{},
+                       desde:'',hasta:''};
+        var g=m[k],pr=Number(l.precio_caja||l.precio_taller||0),
+            c=Number(l.cantidad)||1,
+            f=String(l.creado||(l.ordenes||{}).ingreso||'').slice(0,10);
+        g.n+=c; g.monto+=pr*c;
+        if(g.ots.length<12&&g.ots.indexOf((l.ordenes||{}).numero)<0)
+          g.ots.push((l.ordenes||{}).numero);
+        g.locales[sedeNombrePorId((l.ordenes||{}).sede_id)||'—']=1;
+        if(f){ if(!g.desde||f<g.desde)g.desde=f; if(f>g.hasta)g.hasta=f }
+      });
+      cb(Object.keys(m).map(function(k){return m[k]})
+        .sort(function(a,b){return b.n-a.n||b.monto-a.monto})
+        .map(function(g){
+          return {'DESCRIPCION':g.d,
+                  'VECES PEDIDO':g.n,
+                  'PRECIO PROMEDIO':Math.round((g.monto/g.n)*100)/100,
+                  'FACTURADO':Math.round(g.monto*100)/100,
+                  'LOCALES':Object.keys(g.locales).join(', '),
+                  'PRIMERA VEZ':g.desde,'ULTIMA VEZ':g.hasta,
+                  'OT':g.ots.join(' ')};
+        }));
+    },function(){ cb([]) });
+}
+function impCreadas(cb){
+  if(HAY_AMANO!==true){cb([]);return}
+  sb.from('orden_detalle')
+    .select('descripcion,marca,modelo,unidad,cantidad,precio_taller,precio_caja,'+
+            'codigo_almacen,agregado_por,creado,anulada,oficializado,'+
+            'ordenes!inner(numero,ingreso,sede_id,estado_taller)')
+    .eq('tipo','REP').eq('a_mano',true)
+    .order('creado',{ascending:false}).limit(2000)
+    .then(function(r){
+      if(r.error){cb([]);return}
+      cb((r.data||[]).filter(function(l){
+        return !l.anulada && !l.oficializado &&
+               (l.ordenes||{}).estado_taller!=='ANULADO';
+      }).map(function(l){
+        var cod=String(l.codigo_almacen||'').trim();
+        return {'DESCRIPCION':l.descripcion||'',
+                'MARCA':l.marca||'','MODELO':l.modelo||'',
+                'UNIDAD':l.unidad||'UND',
+                'CANTIDAD':Number(l.cantidad||0),
+                'PRECIO':Number(l.precio_caja||l.precio_taller||0),
+                'CODIGO ASIGNADO':cod,
+                'ESTADO':cod?'codificado':'pendiente de código',
+                'OT':(l.ordenes||{}).numero||'',
+                'LOCAL':sedeNombrePorId((l.ordenes||{}).sede_id)||'',
+                'CREADO POR':l.agregado_por||'',
+                'FECHA':String(l.creado||(l.ordenes||{}).ingreso||'').slice(0,10)};
+      }));
+    },function(){ cb([]) });
 }
 /* md5 mínimo: la clave viaja cifrada igual que la guarda el paso 22 */
 function impMd5(s){
@@ -9341,7 +9851,7 @@ function renderAcciones(soloAdic){
      pasado por LISTO. Exigir ese paso dejaba órdenes cobradas
      contando como vehículos dentro del taller para siempre. */
   if(EST_OT_ACT==='PAGADA'&&EST_TALLER!=='ENTREGADO')
-    botones+='<button class="btn chico ok" onclick="setTaller(&quot;ENTREGADO&quot;,&quot;Vehículo entregado&quot;)">🚗 Registrar entrega</button>';
+    botones+='<button class="btn chico ok" onclick="cerrarOT()">🚗 Registrar entrega</button>';
 
   /* Anular o pedir que anulen, según el perfil. Pagada no se toca, y
      un auto recién recibido tampoco: todavía no hay nada que anular. */
@@ -10371,6 +10881,19 @@ function ptEntregar(i){
     pregunta('Falta cerrar el cobro',cuerpo,[{t:'Entendido'}]);
     return;
   }
+  /* Cobrada no alcanza: si algún repuesto quedó sin código de almacén,
+     entregar lo dejaría sin rastro para siempre. */
+  repuestosSinCodigoPorId(o.id,function(faltan,err){
+    if(err){
+      aviso('No pude comprobar los códigos de almacén ('+err+'). '+
+            'Volvé a intentar en un momento.','No se registró la entrega');
+      return;
+    }
+    if(faltan.length){ avisoSinCodigo(faltan); return }
+    ptEntregarYa(i,o,v,c,cuerpo);
+  });
+}
+function ptEntregarYa(i,o,v,c,cuerpo){
   cuerpo+='La OT está <b>cobrada por completo</b> ('+S(Math.round(c.cobrado||c.total))+
           '). No queda nada pendiente.';
   pregunta('¿Entregar el vehículo?',cuerpo,
@@ -11715,10 +12238,21 @@ function detectarEsPrueba(cb){
   },function(){ HAY_ES_PRUEBA=false;detectarCotiz(function(){detectarRecepcion(cb)}) });
 }
 function detectarCotiz(cb){
-  if(HAY_COTIZ!==null||!sb){cb&&cb();return}
+  if(HAY_COTIZ!==null||!sb){detectarAmano(cb);return}
   sb.from('ordenes').select('es_cotizacion').limit(1).then(function(r){
-    HAY_COTIZ=!r.error;cb&&cb();
-  },function(){ HAY_COTIZ=false;cb&&cb() });
+    HAY_COTIZ=!r.error;detectarAmano(cb);
+  },function(){ HAY_COTIZ=false;detectarAmano(cb) });
+}
+/* Lo escrito a mano —servicios que no están en el catálogo y repuestos
+   fuera de inventario— se marca para no mezclarlo con lo que vino del
+   catálogo. Si el paso 65 todavía no corrió en esta base, la columna no
+   existe y entonces el campo no viaja: la app sigue andando igual. */
+var HAY_AMANO=null;
+function detectarAmano(cb){
+  if(HAY_AMANO!==null||!sb){cb&&cb();return}
+  sb.from('orden_detalle').select('a_mano').limit(1).then(function(r){
+    HAY_AMANO=!r.error;cb&&cb();
+  },function(){ HAY_AMANO=false;cb&&cb() });
 }
 /* Fuera de la operación: las pruebas y las cotizaciones indicativas
    no salen en tableros, bandejas, alertas ni reportes. */
@@ -12414,7 +12948,10 @@ function famSinPrefijo(d){
   }
   return t;
 }
-function demFamilia(d){
+function demFamilia(d,l){
+  /* escrito a mano: no se intenta clasificar un texto libre, porque
+     terminaría ensuciando Mano de obra, que es otra cosa */
+  if(l&&l.a_mano)return FAM_AMANO;
   if(esDelCombo3(d))return 'Adicionales';
   var pre=famDelTexto(d);
   if(pre)return pre;
@@ -12488,6 +13025,7 @@ function cargarDemanda(){
   DEM_CARGANDO=true;DEM_ERR='';pintarDemanda();
   var q=sb.from('orden_detalle')
     .select('tipo,descripcion,cantidad,precio_taller,anulada,adicional,agregado_por,'+
+            (HAY_AMANO===true?'a_mano,':'')+
             'codigo_almacen,ordenes!inner(ingreso,sede_id,estado_taller)')
     .gte('ordenes.ingreso',r.desde.toISOString())
     .lte('ordenes.ingreso',r.hasta.toISOString())
@@ -12506,7 +13044,9 @@ function cargarDemanda(){
 function demAgrupar(lineas,clave){
   var m={};
   lineas.forEach(function(l){
-    var k=clave(l.descripcion); if(!k)return;
+    /* la clave recibe la línea entera: la familia de lo escrito a mano
+       no está en el texto, está en la marca a_mano */
+    var k=clave(l.descripcion,l); if(!k)return;
     if(!m[k])m[k]={k:k,n:0,monto:0};
     var c=Number(l.cantidad)||1;
     m[k].n+=c;
@@ -12515,7 +13055,7 @@ function demAgrupar(lineas,clave){
   return Object.keys(m).map(function(k){return m[k]})
     .sort(function(a,b){
       /* los cajones de sastre van al final, por más grandes que sean */
-      var cajon={'Sin marca':1};cajon[FAM_OTROS]=1;
+      var cajon={'Sin marca':1};cajon[FAM_OTROS]=1;cajon[FAM_AMANO]=1;
       var sa=cajon[a.k]?1:0, sb=cajon[b.k]?1:0;
       return sa-sb||b.n-a.n||b.monto-a.monto;
     });
@@ -12639,7 +13179,7 @@ function pintarRankings(){
       if(pie)pie.textContent=(sub==='fam'?'Agrupados por familia':'Uno por uno')+
         ' · veces pedido y precio promedio';
       if(sub==='fam'&&RK_FAM){
-        var deEsa0=sv.filter(function(l){return demFamilia(l.descripcion)===RK_FAM});
+        var deEsa0=sv.filter(function(l){return demFamilia(l.descripcion,l)===RK_FAM});
         z.innerHTML='<button class="btn sec chico" style="margin-bottom:12px" '+
             'onclick="rkVolverFam()">← Todas las familias</button>'+
           '<div class="demTit">'+esc(RK_FAM)+'</div>'+
@@ -13281,7 +13821,12 @@ function guardarDetalleBD(){
           pon('ubicacion',l.ubicacion);
           pon('marca',l.marca);
           pon('modelo',l.modelo);
+          /* unidad llega en el mismo paso 65 que a_mano */
+          if(HAY_AMANO===true)pon('unidad',l.unidad);
         }
+        /* lo escrito a mano queda marcado; nunca se desmarca desde acá,
+           porque quien edita después puede no saber de dónde salió */
+        if(HAY_AMANO===true&&l.a_mano)d.a_mano=true;
         return d;
       }
       function reparte(l,tipo){
@@ -13606,6 +14151,7 @@ function cargarLineasBD(ordenId,cb){
                 nota:l.nota_cambio||'',desp:l.despachado_el||null,desp_por:l.despachado_por||'',
                 por:l.agregado_por||'',sub:l.sub_desc||'',adic:l.adicional||'',
                 cod2:l.codigo2||'',ubic:l.ubicacion||'',marca:l.marca||'',modelo:l.modelo||'',
+                amano:!!l.a_mano,unidad:l.unidad||'',
                 seq:l.orden_linea||0};
       }),true);
     },function(){cb([],false)});
@@ -14506,6 +15052,7 @@ function ventFila(l,i){
       '<span class="vl-fle">'+(abierta?'▾':'▸')+'</span>'+
       '<span class="vl-des">'+l.desc+
         (l.cambio==='A'?' <span class="eti e4">nuevo</span>':'')+
+        (l.amano?' <span class="eti e3">fuera de inventario</span>':'')+
         ((faltaCod||l.marca||l.cod_alm)
           ? '<span class="vl-sub">'+
               (faltaCod?'<b style="color:var(--rojo)">sin código</b>':'')+
@@ -14614,6 +15161,12 @@ function ventGuardarLineas(cb){
     campoSiHay(datos,'modelo',l.modelo);
     campoSiHay(datos,'descripcion_original',l.orig);
     campoSiHay(datos,'nota_cambio',l.nota);
+    /* la marca de escrito a mano no se pierde cuando ventanilla
+       codifica: la pieza siguió naciendo fuera del inventario */
+    if(HAY_AMANO===true){
+      if(l.amano)datos.a_mano=true;
+      campoSiHay(datos,'unidad',l.unidad);
+    }
     var q=l.id
       ? sb.from('orden_detalle').update(datos).eq('id',l.id).select('id')
       : sb.from('orden_detalle').insert(Object.assign({orden_id:o.id,tipo:l.tipo,precio_taller:l.precio,agregado_por:'ventanilla'},datos)).select('id');
@@ -15564,7 +16117,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=252;
+var APP_VER=253;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
