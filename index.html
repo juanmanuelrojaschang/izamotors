@@ -1,4 +1,4 @@
-<!--IZAV:254-->
+<!--IZAV:257-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -3442,16 +3442,25 @@ function srvDato(){
 /* ============ ACEITES Y SERVICIOS ADICIONALES ============
    Preciario de octubre 2026. El precio es referencial: el jefe de
    taller lo ajusta a criterio antes de guardar. */
-var ACEITES=[{"m":"MOBIL","l":[["Mobil 1 · 0W40 / 5W30 sintético",195.0,260.0,325.0],["5W30 sintético 100%",175.0,225.0,285.0],["5W30 semi-sintético",150.0,190.0,245.0],["10W30 multigrado",120.0,135.0,180.0],["10W30 / 10W40 semi-sintético",155.0,195.0,245.0],["10W30 Super Gas",105.0,135.0,175.0],["20W50 / 25W50 alto km",120.0,135.0,180.0],["20W50 Super Gas",120.0,135.0,180.0],["15W40 tapa ploma",135.0,160.0,195.0],["15W40 tapa negra",135.0,160.0,195.0]]},{"m":"TOTAL","l":[["5W30 INEO",180.0,235.0,300.0],["5W30 / 5W40 sintético 9000",165.0,220.0,285.0],["5W40 INEO",195.0,255.0,325.0],["10W30 / 10W40 semi-sintético 7000",120.0,145.0,190.0],["20W50 5000",90.0,115.0,140.0],["25W60 Power",90.0,115.0,140.0],["15W40 Rubia 7400",105.0,135.0,175.0]]},{"m":"SHELL","l":[["5W30 Ultra",230.0,295.0,370.0],["5W30 HX8",205.0,265.0,335.0],["5W30 (CAM 2)",140.0,165.0,215.0],["10W30 / 10W40",150.0,195.0,245.0],["20W50 / 25W60",120.0,150.0,200.0],["15W40 (diésel)",305.0,270.0,235.0]]},{"m":"CASTROL","l":[["5W30 Edge",225.0,295.0,370.0],["5W30 GTX / Magnatec",210.0,265.0,340.0],["10W30 / 10W40 GTX",165.0,205.0,260.0],["20W50 / 25W60 GTX",125.0,155.0,195.0],["15W40 GTX blanco",135.0,160.0,195.0]]},{"m":"LIQUI MOLY","l":[["5W40 Synthoil High Tech",270.0,325.0,410.0],["5W40 Top Tec 4100",225.0,265.0,335.0],["5W30 Longtime High Tech",225.0,280.0,355.0],["5W30 Molygen",225.0,285.0,360.0],["5W30 Special Tec AA",210.0,245.0,315.0],["10W30 Special Tec AA",195.0,240.0,300.0],["10W40 Leichtlauf",180.0,225.0,285.0]]},{"m":"ACDELCO","l":[["0W20",null,255.0,325.0],["5W30 Dexos2",null,220.0,270.0],["10W30",null,155.0,195.0],["20W50",null,115.0,145.0]]},{"m":"GULF / VISTONY","l":[["5W30 / 5W40",145.0,170.0,220.0],["10W30 / 10W40",110.0,130.0,170.0],["20W50",75.0,90.0,120.0],["25W60",70.0,85.0,115.0]]},{"m":"AVA","l":[["5W30 sintético Nittro",140.0,190.0,235.0],["10W30 semi Nittro",100.0,130.0,165.0],["10W30 mineral",95.0,110.0,140.0],["20W50",70.0,90.0,120.0],["25W60",65.0,85.0,115.0],["Power 15W40 (diésel)",210.0,195.0,180.0]]}];
+var ACEITES=[{"m": "MOBIL", "l": [["Mobil 1 · 0W40 sintético", 195.0, 260.0, 325.0], ["Mobil 1 · 5W30 sintético", 195.0, 260.0, 325.0], ["5W30 sintético 100%", 175.0, 225.0, 285.0], ["5W30 semi-sintético", 150.0, 190.0, 245.0], ["10W30 multigrado", 120.0, 135.0, 180.0], ["10W30 semi-sintético", 155.0, 195.0, 245.0], ["10W40 semi-sintético", 155.0, 195.0, 245.0], ["10W30 Super Gas", 105.0, 135.0, 175.0], ["20W50 alto km", 120.0, 135.0, 180.0], ["25W50 alto km", 120.0, 135.0, 180.0], ["20W50 Super Gas", 120.0, 135.0, 180.0], ["15W40 tapa ploma", 135.0, 160.0, 195.0], ["15W40 tapa negra", 135.0, 160.0, 195.0]]}, {"m": "TOTAL", "l": [["5W30 INEO", 180.0, 235.0, 300.0], ["5W30 sintético 9000", 165.0, 220.0, 285.0], ["5W40 sintético 9000", 165.0, 220.0, 285.0], ["5W40 INEO", 195.0, 255.0, 325.0], ["10W30 semi-sintético 7000", 120.0, 145.0, 190.0], ["10W40 semi-sintético 7000", 120.0, 145.0, 190.0], ["20W50 5000", 90.0, 115.0, 140.0], ["25W60 Power", 90.0, 115.0, 140.0], ["15W40 Rubia 7400", 105.0, 135.0, 175.0]]}, {"m": "SHELL", "l": [["5W30 Ultra", 230.0, 295.0, 370.0], ["5W30 HX8", 205.0, 265.0, 335.0], ["5W30 (CAM 2)", 140.0, 165.0, 215.0], ["10W30", 150.0, 195.0, 245.0], ["10W40", 150.0, 195.0, 245.0], ["20W50", 120.0, 150.0, 200.0], ["25W60", 120.0, 150.0, 200.0], ["15W40 (diésel)", 305.0, 270.0, 235.0]]}, {"m": "CASTROL", "l": [["5W30 Edge", 225.0, 295.0, 370.0], ["5W30 GTX", 210.0, 265.0, 340.0], ["5W30 Magnatec", 210.0, 265.0, 340.0], ["10W30 GTX", 165.0, 205.0, 260.0], ["10W40 GTX", 165.0, 205.0, 260.0], ["20W50 GTX", 125.0, 155.0, 195.0], ["25W60 GTX", 125.0, 155.0, 195.0], ["15W40 GTX blanco", 135.0, 160.0, 195.0]]}, {"m": "LIQUI MOLY", "l": [["5W40 Synthoil High Tech", 270.0, 325.0, 410.0], ["5W40 Top Tec 4100", 225.0, 265.0, 335.0], ["5W30 Longtime High Tech", 225.0, 280.0, 355.0], ["5W30 Molygen", 225.0, 285.0, 360.0], ["5W30 Special Tec AA", 210.0, 245.0, 315.0], ["10W30 Special Tec AA", 195.0, 240.0, 300.0], ["10W40 Leichtlauf", 180.0, 225.0, 285.0]]}, {"m": "ACDELCO", "l": [["0W20", null, 255.0, 325.0], ["5W30 Dexos2", null, 220.0, 270.0], ["10W30", null, 155.0, 195.0], ["20W50", null, 115.0, 145.0]]}, {"m": "GULF / VISTONY", "l": [["5W30", 145.0, 170.0, 220.0], ["5W40", 145.0, 170.0, 220.0], ["10W30", 110.0, 130.0, 170.0], ["10W40", 110.0, 130.0, 170.0], ["20W50", 75.0, 90.0, 120.0], ["25W60", 70.0, 85.0, 115.0]]}, {"m": "AVA", "l": [["5W30 sintético Nittro", 140.0, 190.0, 235.0], ["10W30 semi Nittro", 100.0, 130.0, 165.0], ["10W30 mineral", 95.0, 110.0, 140.0], ["20W50", 70.0, 90.0, 120.0], ["25W60", 65.0, 85.0, 115.0], ["Power 15W40 (diésel)", 210.0, 195.0, 180.0]]}];
 var ADICIONALES=[{"g":"Servicios","d":"Trío electrónico – auto","p":120.0,"t":"MO"},{"g":"Servicios","d":"Trío electrónico – camioneta","p":160.0,"t":"MO"},{"g":"Aditivos Liqui Moly","d":"Cera Tec","p":130.0,"t":"REP"},{"g":"Aditivos Liqui Moly","d":"Engine Flush","p":45.0,"t":"REP"},{"g":"Aditivos Liqui Moly","d":"Tapafugas de radiador","p":35.0,"t":"REP"},{"g":"Aditivos Liqui Moly","d":"Elevador de octanaje","p":45.0,"t":"REP"},{"g":"Aditivos Liqui Moly","d":"Top Tec ATF 1800 (6 × 1 L)","p":80.0,"t":"REP"},{"g":"Lubricantes y refrigerantes AVA","d":"Gearlube 80W90 API GL-5 · 1 L","p":30.0,"t":"REP"},{"g":"Lubricantes y refrigerantes AVA","d":"Gearlube 85W140 · 1 L","p":30.0,"t":"REP"},{"g":"Lubricantes y refrigerantes AVA","d":"ATF III","p":30.0,"t":"REP"},{"g":"Lubricantes y refrigerantes AVA","d":"AVA MAX 50/50 · galón","p":45.0,"t":"REP"},{"g":"Lubricantes y refrigerantes AVA","d":"AVA MAX 50/50 · litro","p":15.0,"t":"REP"},{"g":"Lubricantes y refrigerantes AVA","d":"AVA MAX 33% verde · galón","p":35.0,"t":"REP"},{"g":"Lubricantes y refrigerantes AVA","d":"AVA MAX 33% verde · litro","p":12.0,"t":"REP"}];
 var MEDIDAS=['3/4 gal','4/4 gal','5/4 gal'];
-/* Solo lo esencial: marca, grado y medida. El resto del texto del
-   preciario no cabe ni aporta en la ficha. */
+/* El nombre del preciario ES el producto, no un adorno. Antes esta
+   función se quedaba solo con la viscosidad y tiraba el resto: en
+   Mobil, "5W30 sintético 100%" y "5W30 semi-sintético" salían las dos
+   como "MOBIL 5W30"; en Shell los tres 5W30 quedaban iguales; y "15W40
+   tapa ploma" y "tapa negra" no se distinguían. La OT no decía cuál se
+   vendió, ventanilla no sabía qué codificar, y el control de repetidos
+   llegaba a rechazar un aceite distinto creyendo que ya estaba.
+   Ahora va el nombre completo de la fila, con la marca adelante solo
+   si la fila no la trae ya. */
 function nombreAceite(marca,desc,col){
-  var g=(desc.match(/\d{1,2}W\s?\d{2}(\s*\/\s*\d{1,2}W\s?\d{2})?/i)||[])[0];
-  if(!g)g=desc.split('·')[0].split('(')[0].trim();
-  g=g.replace(/\s*\/\s*/g,'/').toUpperCase();
-  return marca+' '+g+' · '+MEDIDAS[col].replace(' gal','');
+  var t=String(desc||'').replace(/\s+/g,' ').trim();
+  var M=String(marca||'').trim();
+  var esc1=M.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  var yaLaTrae=M&&new RegExp('(^|[^A-Za-zÀ-ÿ0-9])'+esc1+'([^A-Za-zÀ-ÿ0-9]|$)','i').test(t);
+  var nom=(yaLaTrae||!M)?t:(M.toUpperCase()+' '+t);
+  return nom+' · '+MEDIDAS[col].replace(' gal','');
 }
 var ACE_MARCA=null,ACE_LINEA=null;   /* índice de la línea de servicio en edición */
 
@@ -7455,9 +7464,12 @@ function repuestosSinCodigo(cb){
     repuestosSinCodigoPorId(r.data.id,cb);
   },function(){ cb([],'sin conexión') });
 }
-/* El mismo aviso, lo pida el taller o el reporte de pendientes. */
+/* El mismo aviso, lo pida el taller o el reporte de pendientes.
+   Va por pregunta() y no por aviso(): aviso() escapa las etiquetas y
+   el cuadro terminaba mostrando el HTML en crudo. */
 function avisoSinCodigo(faltan){
-  aviso('<b>Falta el código de almacén de '+faltan.length+' repuesto'+
+  pregunta('Todavía no se puede cerrar',
+    '<b>Falta el código de almacén de '+faltan.length+' repuesto'+
     (faltan.length===1?'':'s')+':</b>'+
     '<ul style="margin:8px 0 0;padding-left:18px">'+
     faltan.slice(0,8).map(function(l){
@@ -7468,7 +7480,7 @@ function avisoSinCodigo(faltan){
     '<div style="margin-top:10px">La orden ya está cobrada: eso no cambia. '+
     'Pero no se puede cerrar hasta que ventanilla los codifique, '+
     'porque una orden entregada ya no se toca.</div>',
-    'Todavía no se puede cerrar');
+    [{t:'Entendido'}]);
 }
 function cerrarOT(){
   repuestosSinCodigo(function(faltan,err){
@@ -8483,7 +8495,7 @@ function amanoMarcar(i,valor){
   var x=AM_DATOS[AM_TAB][i]; if(!x||!sb)return;
   if(!AM_HAY_BAJA){
     aviso('Para dar de baja falta el paso 65 en esta base: la columna '+
-          '<b>oficializado</b> todavía no existe.','No se pudo guardar');
+          'oficializado todavía no existe.','No se pudo guardar');
     return;
   }
   sb.from('orden_detalle').update({oficializado:valor})
@@ -16122,7 +16134,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=254;
+var APP_VER=257;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
