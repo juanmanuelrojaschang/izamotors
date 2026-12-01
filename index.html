@@ -1,4 +1,4 @@
-<!--IZAV:251-->
+<!--IZAV:252-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -5534,6 +5534,7 @@ function registrarLocalYa(d,num,veh){
     var viejo=d.ot;
     try{ var o=DB.leer(); delete o[viejo]; d.ot=num; o[num]=d; DB.guardar(o) }catch(e){}
     if(OT_NUM===viejo)ponerOT(num);
+    sellarRecepcion(r.data&&r.data[0]&&r.data[0].id);
     auditar('CREA_OT','orden',num,d.placa+' · registrada desde el borrador '+viejo);
     conex('Registrada como '+otCorto(num));
     segLista();
@@ -6592,6 +6593,7 @@ function guardarOrden(){
   DB.set({
     ot:OT_NUM,placa:ORD.placa,veh:ORD.veh,cliente:ORD.cliente,tel:ORD.tel||'',
     estado:OT_EST,mec:MECANICO_OT||(($('gMec')&&$('gMec').value)||''),sel:sel,
+    rec:RECEPCION_OT||'',
     estado_taller:EST_TALLER,estado_ot:EST_OT_ACT,hitos:HITOS,prelim_rev:PRELIM_REV,tiene_p2:TIENE_P2,
     lineas_serv:LINEAS_SERV,lineas_rep:LINEAS_REP,
     bit:BITACORA,minis:FOTOS_MINI.slice(0,3),total:totalesV2().tot,
@@ -6633,6 +6635,7 @@ function abrirOrden(ot){
   $('gInfo').innerHTML=d.info||(d.veh+' · <b class="num">'+d.placa+'</b> · '+d.cliente);
   $('tiempoFinal').innerHTML='';
   MECANICO_OT=d.mec||'';
+  RECEPCION_OT=d.rec||'';
   pintarMecanicos(d.mec||'');
   if($('gKm'))$('gKm').value=(d.km?String(d.km):'');
   $('segHome').style.display='none';$('flujo').style.display='block';
@@ -6723,6 +6726,8 @@ function sincronizarDesdeBase(){
       if(d.estado_taller&&d.estado_taller!==EST_TALLER){EST_TALLER=d.estado_taller;cambio=true}
       if(d.es_cotizacion!==undefined&&!!d.es_cotizacion!==ES_COTIZ){ES_COTIZ=!!d.es_cotizacion;cambio=true}
       if((d.estado_ot||'')!==(EST_OT_ACT||'')){EST_OT_ACT=d.estado_ot||'';cambio=true}
+      var recN=d.recepcion_nombre||usuarioNombrePorId(d.recepcion_id);
+      if(recN&&recN!==RECEPCION_OT){RECEPCION_OT=recN;cambio=true}
       if(d.mecanico_nombre&&!MECANICO_OT){MECANICO_OT=d.mecanico_nombre;
         mecPoner('gMec',MECANICO_OT)}
       if(d.comprobante_tipo&&$('gComprobante')&&!$('gComprobante').value){
@@ -8452,7 +8457,7 @@ function recibir(){
      líneas, mecánico ni comentario de la anterior. El mecánico se
      limpia ANTES de pintar el combo, que se arma con MECANICO_OT. */
   LINEAS_SERV=[];LINEAS_REP=[];SEQ_LINEA=0;
-  MECANICO_OT='';LAVADOR_OT='';
+  MECANICO_OT='';LAVADOR_OT='';RECEPCION_OT='';
   ES_COTIZ=(MODO_REC==='cotiz');
   if($('sintoma'))$('sintoma').value='';
   pintarMecanicos('');
@@ -8558,6 +8563,25 @@ function armarFOT(){
   F_OT=TIENE_P2 ? F_OT_BASE.slice(0,2).concat(F_OT_P2,F_OT_BASE.slice(2)) : F_OT_BASE.slice();
 }
 var EST_TALLER='RECIBIDO',EST_OT_ACT='',HITOS={},MECANICO_OT='';
+/* Quién recibió ESTA orden. Va aparte de SESION, que es quien mira. */
+var RECEPCION_OT='';
+/* Deja el nombre de quien recibe guardado EN la orden. Antes solo se
+   guardaba recepcion_id, así que el nombre había que adivinarlo desde
+   la lista de usuarios —que en taller no siempre está cargada— y la
+   ficha terminaba mostrando al que abría la pantalla.
+   Va en un update aparte porque si el paso 53 no corrió en esa base,
+   estas dos columnas no existen y el error no debe tumbar el alta. */
+function sellarRecepcion(id){
+  if(!SESION)return;
+  RECEPCION_OT=SESION.nombre||'';
+  if(!id||!sb)return;
+  sb.from('ordenes')
+    .update({recepcion_usuario:SESION.usuario||null,
+             recepcion_nombre:SESION.nombre||null})
+    .eq('id',id).then(function(rr){
+      if(!rr.error&&HAY_RECEPCION===false)HAY_RECEPCION=true;
+    },function(){});
+}
 var ACC_ABIERTO='taller',PANEL_SEL=null;
 
 /* quién debe ejecutar cada etapa */
@@ -8718,6 +8742,7 @@ function crearOrdenBD(v,kmIng){
       return;
     }
     BORR.borrar();
+    sellarRecepcion(r.data&&r.data[0]&&r.data[0].id);
     conex((ES_COTIZ?'Cotización ':'Orden ')+OT_NUM+' registrada');
     auditar(ES_COTIZ?'CREA_COTIZACION':'CREA_OT','orden',OT_NUM,v.placa+' · '+kmIng.toLocaleString('es-PE')+' km');
     guardarOrden();
@@ -8804,15 +8829,10 @@ function insertarOrden(vehId,cliId){
   }).select('id').then(function(r){
     if(r.error){conex('No se pudo crear la orden: '+r.error.message,true);return}
     conex('Orden '+OT_NUM+' creada en la base');
-    /* En un update aparte: si el paso 53 todavía no corrió, estas dos
-       columnas no existen y el error no debe tumbar la creación. */
-    if(SESION&&r.data&&r.data[0])
-      sb.from('ordenes')
-        .update({recepcion_usuario:SESION.usuario||null,
-                 recepcion_nombre:SESION.nombre||null})
-        .eq('id',r.data[0].id).then(function(rr){
-          if(!rr.error&&HAY_RECEPCION===false)HAY_RECEPCION=true;
-        },function(){});
+    /* quien está registrando es quien recibe: queda en la orden desde
+       ya, sin esperar a que la base la devuelva */
+    if(SESION&&SESION.nombre)RECEPCION_OT=SESION.nombre;
+    sellarRecepcion(r.data&&r.data[0]&&r.data[0].id);
     guardarDetalleBD();
   },function(){});
 }
@@ -9108,7 +9128,11 @@ function datosDelPaso(f,k,paso){
       fila('Fotos',g.nfotos||0);
   }
   else if(k==='RECIBIDO'){
-    filas=fila('Hora de recepción',hh)+fila('Recibido por',SESION?SESION.nombre:'—')+
+    /* Quien recibió el auto es el de la orden, no el que está mirando
+       la pantalla. Leer SESION acá hacía que cada OT se viera
+       recibida por quien la abría, y en un local con un solo jefe de
+       taller parecía que atendía todo él. */
+    filas=fila('Hora de recepción',hh)+fila('Recibido por',RECEPCION_OT||'—')+
       fila('Mecánico asignado',MECANICO_OT||'aún sin asignar')+
       fila('Constancia al cliente','enviada por WhatsApp');
   }
@@ -9970,7 +9994,7 @@ function limpiarOrdenEnMemoria(){
   EST_TALLER='RECIBIDO';EST_OT_ACT='';
   HITOS={};PRELIM_REV=0;TIENE_P2=false;
   EDITANDO_OT=false;AGREGANDO=false;
-  MECANICO_OT='';LAVADOR_OT='';
+  MECANICO_OT='';LAVADOR_OT='';RECEPCION_OT='';
   LINEAS_SERV=[];LINEAS_REP=[];LINEAS_CARGADAS=false;LIN_BD_IDS=[];SEQ_LINEA=0;
   DET_PIDIENDO='';DET_PENDIENTE=false;
   SEL={};SEL_SERV={};BITACORA={};estadoZ={};
@@ -15540,7 +15564,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=251;
+var APP_VER=252;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
