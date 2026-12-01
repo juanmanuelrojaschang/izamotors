@@ -1,4 +1,4 @@
-<!--IZAV:253-->
+<!--IZAV:254-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -1665,9 +1665,11 @@ tr.sel td{background:var(--rojo-cl)}
         <div class="hint" style="margin:0 0 8px">Por bloques de marca: código, descripción, modelo, cantidad y precio. Ya no hay stock por local.</div>
         <input type="file" id="impFile" onchange="impLeer(this)" style="padding:9px;width:100%;font-size:12px">
         <div class="fila" style="gap:6px;margin-top:8px">
-          <button class="btn chico sec" style="flex:1" onclick="impBajar('stock')">Descargar</button>
+          <button class="btn chico sec" style="flex:1" onclick="impBajar('stock')">Descargar oficial</button>
           <button class="btn chico sec" style="flex:1" onclick="impSheets('stock')">Abrir en Sheets</button>
         </div>
+        <button class="btn chico sec" style="width:100%;margin-top:6px"
+                onclick="impBajarAmano('stock')">Descargar los creados a mano</button>
       </div>
       <div class="card" style="margin:0;background:var(--gris)">
         <label style="margin:0 0 4px">Servicios del taller</label>
@@ -1675,9 +1677,11 @@ tr.sel td{background:var(--rojo-cl)}
           Para agregar un servicio, deja vacío el «Código app»: la app le pone uno.</div>
         <input type="file" id="impFileSrv" onchange="impLeer(this)" style="padding:9px;width:100%;font-size:12px">
         <div class="fila" style="gap:6px;margin-top:8px">
-          <button class="btn chico sec" style="flex:1" onclick="impBajar('servicios')">Descargar</button>
+          <button class="btn chico sec" style="flex:1" onclick="impBajar('servicios')">Descargar oficial</button>
           <button class="btn chico sec" style="flex:1" onclick="impSheets('servicios')">Abrir en Sheets</button>
         </div>
+        <button class="btn chico sec" style="width:100%;margin-top:6px"
+                onclick="impBajarAmano('servicios')">Descargar los creados a mano</button>
       </div>
       <div class="card" style="margin:0;background:var(--gris)" id="impCajaUsr">
         <label style="margin:0 0 4px">Usuarios</label>
@@ -8201,25 +8205,26 @@ function impPaginar(tabla,campos,filtros,pag,acum,cb){
 }
 function impBajar(que){
   impBajarDatos(que,function(filas,hoja){
-    /* Los dos archivos del catálogo bajan con una hoja aparte de lo que
-       se escribió a mano: las piezas fuera de inventario en el de
-       stock, los servicios que no existían en el de servicios. Es la
-       lista para decidir cuáles pasan al catálogo oficial. */
-    if(que==='stock'){
-      impCreadas(function(creadas){
-        impExcel(filas,hoja,'IZA-'+que+'-vigente',
-                 [{hoja:'Creadas a mano',filas:creadas}]);
-      });
-      return;
-    }
-    if(que==='servicios'){
-      impCreadosMO(function(creados){
-        impExcel(filas,hoja,'IZA-'+que+'-vigente',
-                 [{hoja:'Creados a mano',filas:creados}]);
-      });
-      return;
-    }
     impExcel(filas,hoja,'IZA-'+que+'-vigente');
+  });
+}
+/* Lo escrito a mano baja en SU PROPIO archivo, no como pestaña del
+   oficial. Si fuera una pestaña del mismo libro, el día que se edita
+   ese archivo y se vuelve a subir, la pestaña de más estorba. */
+function impBajarAmano(que){
+  if(HAY_AMANO!==true){
+    impMsg('Para esta lista falta el paso 65 en la base.',true);return;
+  }
+  $('impProg').innerHTML='<div class="hint">Leyendo la base…</div>';
+  var traer=(que==='stock')?impCreadas:impCreadosMO;
+  traer(function(filas){
+    if(!filas.length){
+      impMsg('No hay '+(que==='stock'?'repuestos':'servicios')+
+             ' escritos a mano pendientes.',true);
+      return;
+    }
+    impExcel(filas,que==='stock'?'Repuestos a mano':'Servicios a mano',
+             'IZA-'+que+'-a-mano');
   });
 }
 function impBajarDatos(que,entregar){
@@ -16117,7 +16122,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=253;
+var APP_VER=254;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
