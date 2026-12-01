@@ -1,4 +1,4 @@
-<!--IZAV:248-->
+<!--IZAV:251-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -632,15 +632,37 @@ body.sinScroll{overflow:hidden}
 .volverFi{display:block;width:100%;margin-top:8px;background:none;border:0;
   color:var(--rojo);font-weight:700;font-size:12.5px;text-align:left;padding:6px 0;min-height:36px}
 .modo.modo4{display:grid;grid-template-columns:repeat(4,1fr);max-width:620px}
-.modo.modo4 button{font-size:12.5px;padding:9px 4px}
+.modo.modo5{display:grid;grid-template-columns:repeat(5,1fr);max-width:760px}
+.modo.modo4 button,.modo.modo5 button{font-size:12.5px;padding:9px 4px}
 @media(max-width:600px){
-  .modo.modo4{grid-template-columns:1fr 1fr;gap:5px;background:none;padding:0}
-  .modo.modo4 button{border:1px solid var(--borde);border-radius:9px;background:#fff;min-height:44px}
-  .modo.modo4 button.on{border-color:var(--rojo);color:var(--rojo);font-weight:800;box-shadow:none}
+  .modo.modo4,.modo.modo5{grid-template-columns:1fr 1fr;gap:5px;background:none;padding:0}
+  .modo.modo4 button,.modo.modo5 button{border:1px solid var(--borde);border-radius:9px;background:#fff;min-height:44px}
+  .modo.modo4 button.on,.modo.modo5 button.on{border-color:var(--rojo);color:var(--rojo);font-weight:800;box-shadow:none}
 }
-.modo4 .cnt,.modo .cnt{display:inline-block;min-width:17px;height:17px;line-height:17px;margin-left:5px;
+.modo4 .cnt,.modo5 .cnt,.modo .cnt{display:inline-block;min-width:17px;height:17px;line-height:17px;margin-left:5px;
   background:var(--rojo);color:#fff;border-radius:9px;font-size:10px;font-weight:800;padding:0 5px}
-.modo4 .cnt:empty{display:none}
+.modo4 .cnt:empty,.modo5 .cnt:empty{display:none}
+.modo.modo3{display:grid;grid-template-columns:repeat(3,1fr);max-width:460px}
+.modo.modo3 button,.modo.modo3 .pMes{font-size:12.5px;padding:9px 4px}
+/* selector de periodo en dos grupos: arriba lo que corre hasta hoy,
+   abajo lo que ya cerró */
+.periodos{margin:0 0 0 auto;display:flex;flex-direction:column;gap:9px}
+.pGrupo{display:flex;flex-direction:column;gap:3px}
+.pRot{font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;
+  color:var(--mudo);padding-left:2px}
+.pGrupo .modo{margin:0}
+.pMes{border:0;background:transparent;color:var(--mudo);font-weight:700;
+  border-radius:8px;min-height:38px;text-align:center;cursor:pointer;
+  -webkit-appearance:none;appearance:none;text-align-last:center}
+.pMes.on{background:var(--blanco);color:var(--tinta);box-shadow:var(--sombra)}
+@media(max-width:600px){
+  .modo.modo3{grid-template-columns:1fr 1fr;gap:5px;background:none;padding:0}
+  .modo.modo3 button,.modo.modo3 .pMes{border:1px solid var(--borde);border-radius:9px;
+    background:#fff;min-height:44px}
+  .modo.modo3 button.on,.modo.modo3 .pMes.on{border-color:var(--rojo);color:var(--rojo);
+    font-weight:800;box-shadow:none}
+  .periodos{margin:0;width:100%}
+}
 .bandeja .sub{color:var(--mudo);font-size:13px;margin:-2px 0 12px}
 .fichaB{border:1px solid var(--borde);border-radius:12px;padding:13px 15px;margin-bottom:11px;background:#fff}
 .fichaB.pend{border-color:var(--rojo);border-left-width:4px}
@@ -1751,8 +1773,9 @@ tr.sel td{background:var(--rojo-cl)}
         <input type="date" id="ventHasta" onchange="ventLista()"></div>
       <div class="f-limpia"><button class="btn chico sec full" onclick="ventFechasLimpiar()">Limpiar</button></div>
     </div>
-    <div class="modo modo4" style="margin-bottom:12px">
+    <div class="modo modo5" style="margin-bottom:12px">
       <button id="ventTabO" class="on" onclick="ventTab('ordenes')">Órdenes</button>
+      <button id="ventTabE" onclick="ventTab('entreg')">Entregadas</button>
       <button id="ventTabB" onclick="ventTab('observ')">Observaciones<span class="cnt" id="cntObs"></span></button>
       <button id="ventTabA" onclick="ventTab('anul')">Anulaciones<span class="cnt" id="cntAnu"></span></button>
       <button id="ventTabC" onclick="ventTab('clientes')">Clientes</button>
@@ -1898,12 +1921,24 @@ tr.sel td{background:var(--rojo-cl)}
   <div class="card">
     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
       <h3 style="margin:0" id="rkTitulo">Rankings</h3>
-      <div class="modo" style="margin:0 0 0 auto;max-width:380px">
-        <button id="rDia" onclick="setPeriodo('dia')">Hoy</button>
-        <button id="rSemPrev" onclick="setPeriodo('semprev')">Semana pasada</button>
-        <button id="rMes" onclick="setPeriodo('mes')">Mes</button>
-        <button id="rMesPrev" onclick="setPeriodo('mesprev')">Mes pasado</button>
-        <button id="rAnio" class="on" onclick="setPeriodo('anio')">Año</button>
+      <div class="periodos" id="rkPeriodos">
+        <div class="pGrupo">
+          <span class="pRot">En curso · de hoy hacia atrás</span>
+          <div class="modo modo4">
+            <button id="rDia" onclick="setPeriodo('dia')">Hoy</button>
+            <button id="rSem" onclick="setPeriodo('sem')">Semana</button>
+            <button id="rMes" onclick="setPeriodo('mes')">Mes</button>
+            <button id="rAnio" onclick="setPeriodo('anio')">Año</button>
+          </div>
+        </div>
+        <div class="pGrupo">
+          <span class="pRot">Cerrados · periodos completos</span>
+          <div class="modo modo3">
+            <button id="rSemPrev" onclick="setPeriodo('semprev')">Semana pasada</button>
+            <button id="rMesPrev" onclick="setPeriodo('mesprev')">Mes pasado</button>
+            <select id="rkMesSel" class="pMes" onchange="setPeriodoMes(this.value)"></select>
+          </div>
+        </div>
       </div>
     </div>
     <div class="hint" id="rkSub"></div>
@@ -1932,7 +1967,7 @@ tr.sel td{background:var(--rojo-cl)}
         <button id="mSemPrev" onclick="setPeriodo('semprev')">Semana pasada</button>
         <button id="mMes" onclick="setPeriodo('mes')">Mes</button>
         <button id="mMesPrev" onclick="setPeriodo('mesprev')">Mes pasado</button>
-        <button id="mAnio" class="on" onclick="setPeriodo('anio')">Año</button>
+        <button id="mAnio" onclick="setPeriodo('anio')">Año</button>
       </div>
     </div>
     <div id="prodFiltroZona"></div>
@@ -11789,7 +11824,10 @@ function prodSedeNombre(id){
   return sedeNombrePorId(id);
 }
 var PROD_BOTON={dia:'mDia',semprev:'mSemPrev',mes:'mMes',mesprev:'mMesPrev',anio:'mAnio'};
-var RANK_BOTON={dia:'rDia',semprev:'rSemPrev',mes:'rMes',mesprev:'rMesPrev',anio:'rAnio'};
+var RANK_BOTON={dia:'rDia',sem:'rSem',mes:'rMes',anio:'rAnio',
+                semprev:'rSemPrev',mesprev:'rMesPrev'};
+/* El mes suelto que se elige en el combo de abajo */
+var MES_SEL=null;
 function setPeriodo(p){
   PERIODO=p;
   [PROD_BOTON,RANK_BOTON].forEach(function(M){
@@ -11798,9 +11836,45 @@ function setPeriodo(p){
       if(b)b.classList.toggle('on',x===p);
     }
   });
+  var cm=document.getElementById('rkMesSel');
+  if(cm){
+    cm.classList.toggle('on',p==='mesel');
+    /* al salir del mes suelto el combo vuelve a su rótulo */
+    if(p!=='mesel')cm.value='';
+  }
   pintarProd();
   cargarDemanda();
   pintarRankings();
+}
+function setPeriodoMes(v){
+  if(!v){ setPeriodo('mes'); return }
+  var p=v.split('-');
+  MES_SEL={a:Number(p[0]),m:Number(p[1])};
+  setPeriodo('mesel');
+}
+/* Pinta el botón que corresponde al periodo que está puesto, sin
+   tocar los datos. */
+function rkSincronizar(){
+  for(var x in RANK_BOTON){
+    var b=document.getElementById(RANK_BOTON[x]);
+    if(b)b.classList.toggle('on',x===PERIODO);
+  }
+  var cm=document.getElementById('rkMesSel');
+  if(cm)cm.classList.toggle('on',PERIODO==='mesel');
+}
+/* Los meses cerrados, del anteúltimo hacia atrás: el mes pasado ya
+   tiene su propio botón al lado. */
+function rkMesesPintar(){
+  var c=document.getElementById('rkMesSel'); if(!c)return;
+  var h=new Date(),o='<option value="">Elegir mes…</option>',i,x;
+  for(i=2;i<=14;i++){
+    x=new Date(h.getFullYear(),h.getMonth()-i,1);
+    o+='<option value="'+x.getFullYear()+'-'+x.getMonth()+'">'+
+       mesNombre(x.getFullYear(),x.getMonth())+
+       (x.getFullYear()===h.getFullYear()?'':'')+'</option>';
+  }
+  c.innerHTML=o;
+  if(PERIODO==='mesel'&&MES_SEL)c.value=MES_SEL.a+'-'+MES_SEL.m;
 }
 function setSerie(s){
   SERIE=s;
@@ -11814,10 +11888,12 @@ function prodCambiaSede(v){ PROD_SEDE=v; cargarProdBD() }
 
 /* Entrada del módulo: trae las sedes para el combo y luego los datos. */
 function abrirProductividad(){
-  ['dia','mes','anio'].forEach(function(x){
-    var b=document.getElementById(x==='dia'?'mDia':(x==='mes'?'mMes':'mAnio'));
+  /* el marcado tiene que ser el periodo real, no el que quedó pintado
+     en el HTML: antes solo miraba hoy, mes y año */
+  for(var x in PROD_BOTON){
+    var b=document.getElementById(PROD_BOTON[x]);
     if(b)b.classList.toggle('on',x===PERIODO);
-  });
+  }
   cargarSedesTodas(function(){ detectarEsPrueba(function(){ cargarProdBD() }) });
 }
 function prodFiltro(){
@@ -11890,8 +11966,17 @@ function rangoProd(p){
   var h=new Date(), a=h.getFullYear(), m=h.getMonth(), d=h.getDate();
   function ini(y,mm,dd){return new Date(y,mm,dd,0,0,0,0)}
   function fin(y,mm,dd){return new Date(y,mm,dd,23,59,59,999)}
+  /* Los periodos "en curso" cortan en hoy: son de hoy hacia atrás.
+     Los cerrados van del principio al fin de su periodo. */
   if(p==='dia')     return {desde:ini(a,m,d), hasta:fin(a,m,d), t:'hoy'};
-  if(p==='mes')     return {desde:ini(a,m,1), hasta:fin(a,m+1,0), t:'mes en curso'};
+  if(p==='sem')     return {desde:ini(a,m,d-((h.getDay()+6)%7)), hasta:fin(a,m,d),
+                            t:'semana en curso'};
+  if(p==='mes')     return {desde:ini(a,m,1), hasta:fin(a,m,d), t:'mes en curso'};
+  if(p==='mesel'){
+    /* un mes cerrado cualquiera, el que se elija en el combo */
+    var ma=MES_SEL?MES_SEL.a:a, mm=MES_SEL?MES_SEL.m:m;
+    return {desde:ini(ma,mm,1), hasta:fin(ma,mm+1,0), t:mesNombre(ma,mm)};
+  }
   if(p==='mesprev') return {desde:ini(a,m-1,1), hasta:fin(a,m,0), t:'mes pasado'};
   if(p==='semprev'){
     /* lunes de la semana pasada a domingo de la semana pasada */
@@ -11901,7 +11986,13 @@ function rangoProd(p){
     domPrev.setHours(23,59,59,999);
     return {desde:lunPrev, hasta:domPrev, t:'semana pasada'};
   }
-  return {desde:ini(a,0,1), hasta:fin(a,11,31), t:'año acumulado'};
+  return {desde:ini(a,0,1), hasta:fin(a,m,d), t:'año en curso'};
+}
+var MESES_NOM=['enero','febrero','marzo','abril','mayo','junio','julio',
+               'agosto','setiembre','octubre','noviembre','diciembre'];
+function mesNombre(a,m){
+  var h=new Date();
+  return MESES_NOM[((m%12)+12)%12]+(a===h.getFullYear()?'':' '+a);
 }
 function prodEnPeriodo(f,p){
   if(!f)return false;
@@ -11912,9 +12003,11 @@ function prodEnPeriodo(f,p){
 function prodEtq(p){
   var t=rangoProd(p).t;
   return t==='hoy'?'hoy'
+       :t==='semana en curso'?'de la semana'
        :t==='mes en curso'?'del mes'
        :t==='mes pasado'?'del mes pasado'
-       :t==='semana pasada'?'de la semana pasada':'del año';
+       :t==='semana pasada'?'de la semana pasada'
+       :t==='año en curso'?'del año':'de '+t;
 }
 function prodRangoTexto(p){
   var r=rangoProd(p);
@@ -11932,10 +12025,12 @@ function prodSeries(){
       var k=o.pag.getHours()-8; if(k<0)k=0; if(k>10)k=10;
       autos[k]++;monto[k]+=o.monto;
     });
-  } else if(PERIODO==='mes'||PERIODO==='mesprev'||PERIODO==='semprev'){
+  } else if(PERIODO==='mes'||PERIODO==='sem'||PERIODO==='mesprev'||
+            PERIODO==='semprev'||PERIODO==='mesel'){
     /* un cajón por día del rango, sea una semana o un mes entero */
     var D=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'],rg=rangoProd(),idx={};
-    var cur=new Date(rg.desde),tope=(PERIODO==='mes')?h:rg.hasta,k=0;
+    var enCurso=(PERIODO==='mes'||PERIODO==='sem');
+    var cur=new Date(rg.desde),tope=enCurso?h:rg.hasta,k=0;
     while(cur<=tope){
       lab.push(D[cur.getDay()]+' '+cur.getDate());autos.push(0);monto.push(0);
       idx[cur.getFullYear()+'-'+cur.getMonth()+'-'+cur.getDate()]=k++;
@@ -12454,6 +12549,11 @@ function pintarSubOp(){
 function abrirRankings(){
   /* sin catálogo no hay familias: el ranking caería todo en "Otros" */
   if(!SERVICIOS.length)cargarCatalogoV2();
+  rkMesesPintar();
+  /* El botón marcado tiene que ser el periodo de verdad. Antes venía
+     pintado desde el HTML y mentía hasta que se tocaba algo: decía
+     Año y el rango de abajo era el del mes. */
+  rkSincronizar();
   cargarProdBD();
   cargarDemanda();
   pintarSubOp();
@@ -13561,12 +13661,17 @@ function enviarAVentanilla(){
 function ventTab(t){
   VENT_TAB=t;
   $('ventTabO').classList.toggle('on',t==='ordenes');
+  if($('ventTabE'))$('ventTabE').classList.toggle('on',t==='entreg');
   $('ventTabB').classList.toggle('on',t==='observ');
   $('ventTabA').classList.toggle('on',t==='anul');
   $('ventTabC').classList.toggle('on',t==='clientes');
-  /* los filtros de arriba solo tienen sentido en el listado de órdenes */
+  /* buscar por placa y acotar por fecha sirve en las dos listas de
+     órdenes; en las otras bandejas los filtros no aplican */
   var f=document.querySelector('#ventHome .filtros');
-  if(f)f.style.display=(t==='ordenes')?'':'none';
+  if(f)f.style.display=(t==='ordenes'||t==='entreg')?'':'none';
+  /* el combo de estado es del flujo vivo: en Entregadas no pinta nada */
+  var fe=document.querySelector('#ventHome .f-estado');
+  if(fe)fe.style.display=(t==='entreg')?'none':'';
   ventLista();
 }
 function pintarVentanilla(){
@@ -13600,6 +13705,7 @@ function ventLista(){
   if(VENT_TAB==='observ'){ obsCargar(); return }
   if(VENT_TAB==='anul'){ anuVentCargar(); return }
   if(VENT_TAB==='clientes'){ ventListaClientes(txt); return }
+  if(VENT_TAB==='entreg'){ ventListaEntregadas(txt); return }
   var fe=($('ventEstado')&&$('ventEstado').value)||'';
   cargarOrdenesBD(fe?[fe]:VENT_ESTADOS,function(lista){
     lista=lista.filter(function(o){
@@ -13616,6 +13722,131 @@ function ventLista(){
       cargarAdicPend(lista,function(){ ventPintarLista(res,lista) });
     });
   });
+}
+/* ============================================================
+   VENTANILLA · BANDEJA DE ENTREGADAS
+   Al aprobar la OT definitiva la orden sale de la bandeja: deja de
+   ser trabajo de presupuesto. El problema es que si ventanilla
+   codificó mal un repuesto ya no tenía cómo volver a esa orden.
+   Esta pestaña las junta todas —aprobada, cobrada y entregada— y
+   deja reabrirlas para borrar o recodificar.
+   ============================================================ */
+var VENT_ENTREGADAS=['DEF_APROBADA','PAGADA'];
+/* Reabrir la devuelve al estado en que ventanilla trabaja: con la
+   preliminar aprobada y la definitiva todavía por armar. */
+var VENT_REABRE_A='PRELIM2_APROBADA';
+/* Ventanilla reabre también: es quien codificó mal y quien tiene que
+   corregirlo. Pedirle permiso al jefe para cada repuesto mal puesto
+   paraba el mostrador. */
+function ventPuedeReabrir(){ return esAdminTaller()||esJefeTaller()||esVentanilla() }
+/* Una orden cobrada no se reabre, igual que no se anula: la plata ya
+   pasó por caja y por el cuadre con Real Systems. */
+function ventMotivoNoReabre(o){
+  if(ordenAnulada(o.estado_ot,o.estado_taller))return 'Esta orden está anulada.';
+  if(ordenPagada(o.estado_ot,o.estado_taller))
+    return 'Ya está cobrada: lo que se facturó no se toca desde acá. '+
+           'Si hay que sacar una línea, va por una solicitud de anulación.';
+  if(!ventPuedeReabrir())
+    return 'Solo el jefe de taller o un administrador puede reabrirla.';
+  return '';
+}
+/* Las entregadas viven en dos campos distintos: la OT cobrada o
+   aprobada está en estado_ot, y el auto entregado en estado_taller.
+   Se piden por separado y se juntan sin repetir. */
+function cargarEntregadasBD(cb){
+  if(!sb){cb([]);return}
+  var out=[],vistos={},pend=2;
+  function fin(){ if(--pend>0)return;
+    out.sort(function(a,b){return new Date(b.ingreso)-new Date(a.ingreso)});
+    cb(out);
+  }
+  function recibir(r){
+    if(r.error){conex('Error al cargar: '+r.error.message,true);fin();return}
+    (r.data||[]).forEach(function(o){
+      if(vistos[o.id])return; vistos[o.id]=1; out.push(mapearOrden(o));
+    });
+    fin();
+  }
+  sinPruebas(sb.from('ordenes').select(colsOrden()).eq('sede_id',SEDE_ACTIVA))
+    .in('estado_ot',VENT_ENTREGADAS)
+    .order('ingreso',{ascending:false}).limit(300).then(recibir,function(){fin()});
+  sinPruebas(sb.from('ordenes').select(colsOrden()).eq('sede_id',SEDE_ACTIVA))
+    .eq('estado_taller','ENTREGADO')
+    .order('ingreso',{ascending:false}).limit(300).then(recibir,function(){fin()});
+}
+function ventListaEntregadas(txt){
+  var res=$('ventLista');
+  cargarEntregadasBD(function(lista){
+    lista=lista.filter(function(o){
+      if(ordenAnulada(o.estado_ot,o.estado_taller))return false;
+      if(!ventEnRango(o.ingreso))return false;
+      if(!txt)return true;
+      return ((o.ot||'')+(o.placa||'')+(o.cliente||'')).toLowerCase().replace(/-/g,'').indexOf(txt)>-1;
+    });
+    ventPintarEntregadas(res,lista);
+  });
+}
+function ventPintarEntregadas(res,lista){
+  VENT_ENT_LISTA=lista;
+  res.innerHTML=
+    '<div class="hint" style="margin:0 0 10px">Órdenes que ya salieron de la bandeja. '+
+    'Reabrir una la devuelve a <b>Órdenes</b> para borrar o recodificar repuestos.</div>'+
+    '<div style="overflow-x:auto"><table class="lista">'+
+    '<tr><th>OT</th><th>Placa</th><th>Cliente</th><th>Estado</th><th class="der">Total</th><th></th></tr>'+
+    (lista.length?lista.map(function(o,i){
+      var pagada=ordenPagada(o.estado_ot,o.estado_taller),
+          entregado=o.estado_taller==='ENTREGADO',
+          motivo=ventMotivoNoReabre(o);
+      var chip='<span class="chipsPago">'+chipAprob(o)+
+        (entregado?'<span class="eti e4">🚗 entregado</span>':'')+'</span>';
+      return '<tr>'+
+      '<td class="num" data-l="OT" style="white-space:nowrap">'+otCorto(o.ot)+'</td>'+
+      '<td class="num" data-l="Placa"><b>'+esc(o.placa)+'</b></td>'+
+      '<td data-l="Cliente">'+esc(o.cliente)+'</td>'+
+      '<td data-l="Estado">'+chip+'</td>'+
+      '<td class="num der" data-l="Total">'+S(Math.round(o.total||0))+'</td>'+
+      '<td style="white-space:nowrap">'+
+        (motivo
+          ? '<button class="btn chico sec" style="min-height:36px;padding:0 10px" '+
+            'onclick="ventPorQueNoReabre('+i+')">'+(pagada?'Cobrada':'Ver')+'</button>'
+          : '<button class="btn chico" style="min-height:36px;padding:0 10px" '+
+            'onclick="ventReabrir('+o.id+')">Reabrir</button>')+
+      '</td></tr>';
+    }).join('')
+    :'<tr><td colspan="6" class="vacio"><b>Sin entregadas</b>'+
+     'Ninguna orden salió todavía de la bandeja en este rango.</td></tr>')+
+    '</table></div>';
+}
+var VENT_ENT_LISTA=[];
+function ventPorQueNoReabre(i){
+  var o=VENT_ENT_LISTA[i]; if(!o)return;
+  aviso(ventMotivoNoReabre(o),otCorto(o.ot)+' · '+esc(o.placa));
+}
+function ventReabrir(id){
+  var o=null;
+  VENT_ENT_LISTA.forEach(function(x){ if(x.id===id)o=x });
+  if(!o)return;
+  var motivo=ventMotivoNoReabre(o);
+  if(motivo){ aviso(motivo,otCorto(o.ot)+' · '+esc(o.placa)); return }
+  confirmar('Reabrir <b>'+otCorto(o.ot)+' · '+esc(o.placa)+'</b>.\n\n'+
+    'Vuelve a la pestaña Órdenes para codificar de nuevo. '+
+    'La OT definitiva queda sin aprobar hasta que la armes otra vez.',function(){
+    sb.from('ordenes').update({estado_ot:VENT_REABRE_A})
+      .eq('id',id).select('id').then(function(r){
+        if(r&&r.error){ aviso('No se pudo reabrir: '+r.error.message); return }
+        /* una actualización que no tocó ninguna fila vuelve sin error:
+           si no se verifica, se canta victoria sobre nada */
+        if(!r||!r.data||!r.data.length){
+          aviso('No se pudo reabrir la orden: no cambió ninguna fila. '+
+                'Puede que otro la haya movido al mismo tiempo. Recarga y probá de nuevo.');
+          return;
+        }
+        try{ auditar('REABRE_OT','orden',o.ot,
+             'Reabierta desde ventanilla · estaba en '+(o.estado_ot||'—')) }catch(e){}
+        conex(otCorto(o.ot)+' reabierta · está en Órdenes');
+        ventTab('ordenes');
+      },function(){ aviso('Sin conexión: no se reabrió.') });
+  },'Reabrir');
 }
 function ventPintarLista(res,lista){
     res.innerHTML='<div style="overflow-x:auto"><table class="lista"><tr><th>OT</th><th>Placa</th><th>Cliente</th>'+
@@ -15309,7 +15540,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=248;
+var APP_VER=251;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
