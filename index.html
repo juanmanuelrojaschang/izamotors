@@ -1,4 +1,4 @@
-<!--IZAV:257-->
+<!--IZAV:258-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -7437,64 +7437,15 @@ function enviarCotizacion(){
   abrirWhatsApp(num,texto);
 }
 /* ============================================================
-   CERRAR LA OT · el código de almacén es la última condición
-   Cobrar se puede sin código: el cliente no tiene por qué esperar a
-   que almacén termine su trabajo. Cerrar no, porque una orden
-   entregada ya no se toca y la pieza quedaría sin rastro.
-   Se pregunta a la BASE, no a la pantalla: quien entrega el auto casi
-   nunca es quien codificó, y su copia local puede ser vieja.
+   CERRAR LA OT
+   El código de almacén es OPCIONAL, como siempre fue. Llegó a ser
+   obligatorio para cerrar y hubo que volver atrás: el aceite del
+   preciario entra siempre sin código, así que trababa la entrega de
+   todos los cambios de aceite del día.
+   Las piezas sin codificar no se pierden: siguen en Reportería →
+   Creados a mano y en su Excel, que es de donde se recuperan.
    ============================================================ */
-function repuestosSinCodigoPorId(ordenId,cb){
-  if(!sb||!ordenId){cb([],'sin base');return}
-  sb.from('orden_detalle')
-    .select('descripcion,codigo_almacen,cantidad,cobrado,anulada,tipo')
-    .eq('orden_id',ordenId).eq('tipo','REP')
-    .limit(500).then(function(rd){
-      if(rd.error){cb([],rd.error.message);return}
-      cb((rd.data||[]).filter(function(l){
-        return l.cobrado!==false && !l.anulada &&
-               !String(l.codigo_almacen||'').trim();
-      }),'');
-    },function(){ cb([],'sin conexión') });
-}
-function repuestosSinCodigo(cb){
-  if(!sb||!ORD){cb([],'sin base');return}
-  sb.from('ordenes').select('id').eq('numero',OT_NUM).maybeSingle().then(function(r){
-    if(r.error||!r.data){cb([],'no se pudo leer la orden');return}
-    repuestosSinCodigoPorId(r.data.id,cb);
-  },function(){ cb([],'sin conexión') });
-}
-/* El mismo aviso, lo pida el taller o el reporte de pendientes.
-   Va por pregunta() y no por aviso(): aviso() escapa las etiquetas y
-   el cuadro terminaba mostrando el HTML en crudo. */
-function avisoSinCodigo(faltan){
-  pregunta('Todavía no se puede cerrar',
-    '<b>Falta el código de almacén de '+faltan.length+' repuesto'+
-    (faltan.length===1?'':'s')+':</b>'+
-    '<ul style="margin:8px 0 0;padding-left:18px">'+
-    faltan.slice(0,8).map(function(l){
-      return '<li>'+esc(l.descripcion||'(sin descripción)')+'</li>';
-    }).join('')+
-    (faltan.length>8?'<li>y '+(faltan.length-8)+' más</li>':'')+
-    '</ul>'+
-    '<div style="margin-top:10px">La orden ya está cobrada: eso no cambia. '+
-    'Pero no se puede cerrar hasta que ventanilla los codifique, '+
-    'porque una orden entregada ya no se toca.</div>',
-    [{t:'Entendido'}]);
-}
-function cerrarOT(){
-  repuestosSinCodigo(function(faltan,err){
-    if(err){
-      /* sin poder comprobar no se entrega a ciegas: una orden
-         entregada ya no se corrige */
-      aviso('No pude comprobar los códigos de almacén ('+err+'). '+
-            'Volvé a intentar en un momento.','No se registró la entrega');
-      return;
-    }
-    if(faltan.length){ avisoSinCodigo(faltan); return }
-    setTaller('ENTREGADO','Vehículo entregado');
-  });
-}
+function cerrarOT(){ setTaller('ENTREGADO','Vehículo entregado') }
 function cerrarCotizacion(num){
   if(!LINEAS_SERV.length&&!LINEAS_REP.length){
     aviso('La cotización está vacía: agrega al menos un servicio o repuesto.');return;
@@ -10898,17 +10849,8 @@ function ptEntregar(i){
     pregunta('Falta cerrar el cobro',cuerpo,[{t:'Entendido'}]);
     return;
   }
-  /* Cobrada no alcanza: si algún repuesto quedó sin código de almacén,
-     entregar lo dejaría sin rastro para siempre. */
-  repuestosSinCodigoPorId(o.id,function(faltan,err){
-    if(err){
-      aviso('No pude comprobar los códigos de almacén ('+err+'). '+
-            'Volvé a intentar en un momento.','No se registró la entrega');
-      return;
-    }
-    if(faltan.length){ avisoSinCodigo(faltan); return }
-    ptEntregarYa(i,o,v,c,cuerpo);
-  });
+  /* El código de almacén no frena la entrega: es opcional, como antes. */
+  ptEntregarYa(i,o,v,c,cuerpo);
 }
 function ptEntregarYa(i,o,v,c,cuerpo){
   cuerpo+='La OT está <b>cobrada por completo</b> ('+S(Math.round(c.cobrado||c.total))+
@@ -11876,6 +11818,44 @@ function solicitarAnulacionLinea(tipo,i){
   });
 }
 
+/* Una solicitud puede llegar sin id de línea: cuando se pidió quitarla,
+   esa línea todavía no estaba guardada en la base. Pasa sobre todo con
+   lo que se escribe a mano en el momento. Antes la solicitud quedaba
+   trabada para siempre ("La solicitud no dice qué línea anular"), así
+   que ahora se busca la línea por su descripción dentro de esa orden. */
+function lineaDeSolicitud(s,cb){
+  if(s.linea_id){cb(s.linea_id,'');return}
+  if(!sb||!s.orden_numero){cb(null,'no hay conexión con la base');return}
+  if(!String(s.linea_desc||'').trim()){
+    cb(null,'la solicitud no guardó ni el número ni el nombre de la línea');return;
+  }
+  sb.from('ordenes').select('id').eq('numero',s.orden_numero).maybeSingle()
+    .then(function(r){
+      if(r.error||!r.data){cb(null,'no encontré la orden '+s.orden_numero);return}
+      sb.from('orden_detalle')
+        .select('id,descripcion,cantidad,precio_taller,precio_caja,anulada')
+        .eq('orden_id',r.data.id).limit(500)
+        .then(function(rd){
+          if(rd.error){cb(null,rd.error.message);return}
+          var busca=mmLlano(s.linea_desc||'');
+          var cand=(rd.data||[]).filter(function(l){
+            return !l.anulada && mmLlano(l.descripcion||'')===busca;
+          });
+          if(!cand.length){cb(null,'esa línea ya no está en la orden');return}
+          if(cand.length===1){cb(cand[0].id,'');return}
+          /* si hay varias con el mismo nombre, el importe desempata */
+          var imp=Number(s.importe||0);
+          var fino=cand.filter(function(l){
+            var p=Number(l.precio_caja||l.precio_taller||0)*(Number(l.cantidad)||1);
+            return imp>0&&Math.abs(p-imp)<1;
+          });
+          if(fino.length===1){cb(fino[0].id,'');return}
+          cb(null,'hay '+cand.length+' líneas con ese mismo nombre: '+
+                  'quitala desde la OT para no equivocarse');
+        },function(){ cb(null,'sin conexión') });
+    },function(){ cb(null,'sin conexión') });
+}
+
 /* ---- ventanilla: traer lo pendiente de su local ---- */
 function cargarSolicitudes(cb){
   if(!sb){cb&&cb([]);return}
@@ -12166,20 +12146,22 @@ function resolverSolicitudYa(id,s,anula,nota){
       },function(){aviso('Sin conexión. La solicitud queda pendiente.')});
     return;
   }
-  if(!s.linea_id){
-    aviso('La solicitud no dice qué línea anular. Revísala en la bitácora.');return;
-  }
-  sb.from('orden_detalle')
-    .update({anulada:true,anulada_el:new Date().toISOString(),
-      anulada_por:SESION.nombre,anulada_motivo:s.motivo,cobrado:false,stock_ok:false})
-    .eq('id',s.linea_id).select('id')
-    .then(function(r){
-      if(r.error){aviso('No se pudo anular la línea: '+r.error.message);return}
-      if(!(r.data||[]).length){
-        aviso('Esa línea ya no está en la orden. La solicitud queda pendiente.');return;
-      }
-      cerrarSolicitud(id,s,true,nota);
-    },function(){aviso('Sin conexión. La solicitud queda pendiente.')});
+  lineaDeSolicitud(s,function(lid,porque){
+    if(!lid){
+      aviso('No pude ubicar la línea: '+porque+'. La solicitud queda pendiente.');return;
+    }
+    sb.from('orden_detalle')
+      .update({anulada:true,anulada_el:new Date().toISOString(),
+        anulada_por:SESION.nombre,anulada_motivo:s.motivo,cobrado:false,stock_ok:false})
+      .eq('id',lid).select('id')
+      .then(function(r){
+        if(r.error){aviso('No se pudo anular la línea: '+r.error.message);return}
+        if(!(r.data||[]).length){
+          aviso('Esa línea ya no está en la orden. La solicitud queda pendiente.');return;
+        }
+        cerrarSolicitud(id,s,true,nota);
+      },function(){aviso('Sin conexión. La solicitud queda pendiente.')});
+  });
 }
 function cerrarSolicitud(id,s,anula,nota){
   var upd={estado:anula?'ANULADA':'RECHAZADA',resuelve_id:SESION.id||null,
@@ -14686,16 +14668,20 @@ function anuVentGuardar(s,anula,nota){
       },function(){pregAviso('Sin conexión. La solicitud queda pendiente.')});
     return;
   }
-  if(!s.linea_id){ pregAviso('La solicitud no dice qué línea anular.');return }
-  sb.from('orden_detalle').update({anulada:true,anulada_el:new Date().toISOString(),
-      anulada_por:SESION.nombre,anulada_motivo:s.motivo,cobrado:false,stock_ok:false})
-    .eq('id',s.linea_id).select('id').then(function(r){
-      if(r.error){pregAviso('No se pudo anular la línea: '+r.error.message);return}
-      if(!(r.data||[]).length){
-        pregAviso('Esa línea ya no está en la orden. La solicitud queda pendiente.');return;
-      }
-      anuVentCerrar(s,true,nota);
-    },function(){pregAviso('Sin conexión. La solicitud queda pendiente.')});
+  lineaDeSolicitud(s,function(lid,porque){
+    if(!lid){
+      pregAviso('No pude ubicar la línea: '+porque+'. La solicitud queda pendiente.');return;
+    }
+    sb.from('orden_detalle').update({anulada:true,anulada_el:new Date().toISOString(),
+        anulada_por:SESION.nombre,anulada_motivo:s.motivo,cobrado:false,stock_ok:false})
+      .eq('id',lid).select('id').then(function(r){
+        if(r.error){pregAviso('No se pudo anular la línea: '+r.error.message);return}
+        if(!(r.data||[]).length){
+          pregAviso('Esa línea ya no está en la orden. La solicitud queda pendiente.');return;
+        }
+        anuVentCerrar(s,true,nota);
+      },function(){pregAviso('Sin conexión. La solicitud queda pendiente.')});
+  });
 }
 function anuVentCerrar(s,anula,nota){
   sb.from('solicitudes_anulacion').update({
@@ -16134,7 +16120,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=257;
+var APP_VER=258;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
