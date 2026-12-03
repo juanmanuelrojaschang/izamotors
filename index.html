@@ -1,4 +1,4 @@
-<!--IZAV:258-->
+<!--IZAV:260-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -224,7 +224,21 @@ td{padding:11px 7px;border-bottom:1px solid var(--gris2)}
 .hojaT{font-size:12px;white-space:nowrap;min-width:900px}
 .hojaT th,.hojaT td{border:1px solid rgba(255,255,255,.14);padding:5px 7px}
 .hojaT thead th{position:sticky;top:0;background:var(--gris2);font-size:10px;
-  text-transform:uppercase;letter-spacing:.04em;z-index:1}
+  text-transform:uppercase;letter-spacing:.04em;z-index:2}
+/* Los títulos solo se quedan quietos si scrollea un contenedor, no la
+   página entera: sin esto el sticky se ancla al viewport y el encabezado
+   de la app se le monta encima. */
+.hojaBox{max-height:70vh;overflow:auto;-webkit-overflow-scrolling:touch}
+/* el borde del th se pierde al quedar pegado: se dibuja con sombra */
+.hojaT thead th{box-shadow:inset 0 -1px 0 var(--borde)}
+/* el puntito de estado, pegado al número de orden del día */
+.hojaT .hoja-n{white-space:nowrap}
+.pt{display:inline-block;width:9px;height:9px;border-radius:50%;
+  margin-right:6px;vertical-align:middle;flex:0 0 auto}
+.pt-rojo{background:var(--rojo)}
+.pt-rosa{background:#F48FB1}
+.pt-negro{background:#1A1A1A}
+.pt-no{background:transparent}
 .hojaT tbody tr:nth-child(even){background:rgba(255,255,255,.03)}
 .hojaT td:nth-child(10){white-space:normal;min-width:180px}
 
@@ -2086,7 +2100,12 @@ tr.sel td{background:var(--rojo-cl)}
     <div class="hint" id="hojaResumen" style="margin:8px 0 0"></div>
   </div>
   <div class="card">
-    <div style="overflow-x:auto"><table class="hojaT" id="tablaHoja"></table></div>
+    <div class="hint" id="hojaLeyenda" style="margin:0 0 8px">
+      <span class="pt pt-rojo"></span> sin tocar ·
+      <span class="pt pt-rosa"></span> sin mecánico ·
+      <span class="pt pt-negro"></span> en curso
+    </div>
+    <div class="hojaBox"><table class="hojaT" id="tablaHoja"></table></div>
   </div>
 </section>
 
@@ -11016,7 +11035,7 @@ function pintarHoja(){
     (hojaTodos()?'todos los locales':sedeNombrePorId(sedeElegida(HOJA_SEDE)));
   var q=sb.from('ordenes')
     .select('id,numero,sede_id,ingreso,total_taller,mecanico_nombre,lavador_nombre,'+
-            'nota_interna,'+(HAY_ES_PRUEBA?'es_prueba,':'')+
+            'nota_interna,estado_taller,'+(HAY_ES_PRUEBA?'es_prueba,':'')+
             'vehiculos(placa,marca,modelo,anio),clientes(nombre,telefono,flota_id),'+
             'orden_detalle(tipo,descripcion,precio_taller,cantidad,anulada)')
     .not('estado_taller','eq','ANULADO');
@@ -11040,6 +11059,7 @@ function pintarHoja(){
           flota:c.flota_id?(nombreFlota(c.flota_id)||'Flota '+c.flota_id):'',
           desc:String(o.nota_interna||'').trim(),
           mec1:o.mecanico_nombre||'',
+          punto:hojaPunto(o.estado_taller,o.mecanico_nombre),
           total:Number(o.total_taller||0),
           sede:sedeNombrePorId(o.sede_id)
         };
@@ -11049,6 +11069,31 @@ function pintarHoja(){
       var t=document.getElementById('tablaHoja');
       if(t)t.innerHTML='<tr><td>No se pudo leer la base. Revisa la conexión.</td></tr>';
    });
+}
+/* ---- el puntito de la primera columna ----
+   De un vistazo, en qué anda cada auto de la hoja del día:
+     rojo    nadie lo tocó todavía (RECIBIDO)
+     rosado  ya está en proceso pero sin mecánico asignado
+     negro   en curso y con responsable
+     sin punto  ya terminó (listo o entregado)
+   El mecánico recién se exige al dar el auto por LISTO, así que un
+   auto en proceso sin responsable es cosa de todos los días: ése es
+   el que el rosado viene a cazar. */
+var HOJA_TERMINADO={LISTO:1,ENTREGADO:1,CANCELADO:1};
+function hojaPunto(est,mec){
+  est=String(est||'RECIBIDO').toUpperCase();
+  if(HOJA_TERMINADO[est])return '';
+  if(est==='RECIBIDO')return 'rojo';
+  return String(mec||'').trim()?'negro':'rosa';
+}
+var HOJA_PUNTO_T={rojo:'Nadie lo tocó todavía',
+  rosa:'En proceso, sin mecánico asignado',
+  negro:'En curso, con mecánico'};
+function hojaPuntoHTML(p){
+  /* el que ya terminó igual ocupa el lugar del punto: si no, su número
+     se corre a la izquierda y la columna queda desprolija */
+  return p?'<span class="pt pt-'+p+'" title="'+HOJA_PUNTO_T[p]+'"></span>'
+          :'<span class="pt pt-no"></span>';
 }
 var HOJA_COLS=[
   ['n','N°'],['placa','PLACA'],['modelo','MODELO'],['hora','HORA'],
@@ -11068,6 +11113,7 @@ function hojaPintarTabla(){
   var filas=HOJA.map(function(x){
     return '<tr>'+HOJA_COLS.map(function(c){
       var v=x[c[0]];
+      if(c[0]==='n')return '<td class="num hoja-n">'+hojaPuntoHTML(x.punto)+(v||'')+'</td>';
       if(c[0]==='total')return '<td class="num der">'+(v?v.toFixed(2):'')+'</td>';
       if(['ca','af','frenos','trio'].indexOf(c[0])>-1)return '<td class="cen">'+(v||'')+'</td>';
       return '<td>'+String(v===0?'':(v||''))+'</td>';
@@ -11100,6 +11146,8 @@ function hojaPDF(){
     return '<tr>'+HOJA_COLS.map(function(c){
       var v=x[c[0]];
       var cls=(c[0]==='total')?' class="r"':(['ca','af','frenos','trio'].indexOf(c[0])>-1?' class="c"':'');
+      /* el mismo punto que en pantalla: impreso también sirve */
+      if(c[0]==='n')return '<td'+(x.punto?' class="p-'+x.punto+'"':'')+'>'+(v||'')+'</td>';
       if(c[0]==='total')return '<td'+cls+'>'+(v?Number(v).toFixed(2):'')+'</td>';
       return '<td'+cls+'>'+String(v===0?'':(v||''))+'</td>';
     }).join('')+'</tr>';
@@ -11116,6 +11164,15 @@ function hojaPDF(){
     'th,td{border:1px solid #000;padding:2px 3px;height:15px}'+
     'th{background:#eee;font-size:8px;text-transform:uppercase}'+
     '.c{text-align:center}.r{text-align:right}'+
+    /* el punto se imprime bien en blanco y negro: cada estado con su
+       relleno, no solo con su color */
+    'td[class^="p-"]{position:relative;padding-left:12px}'+
+    'td[class^="p-"]:before{content:"";position:absolute;left:3px;top:50%;'+
+      'margin-top:-3px;width:6px;height:6px;border-radius:50%;'+
+      'border:1px solid #000;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
+    '.p-rojo:before{background:#D32F2F}'+
+    '.p-rosa:before{background:#F48FB1}'+
+    '.p-negro:before{background:#000}'+
     'tfoot td{font-weight:700}';
   var html='<!doctype html><html><head><meta charset="utf-8">'+
     '<title>Hoja de servicios '+HOJA_FECHA+'</title><style>'+css+'</style></head><body>'+
@@ -16120,7 +16177,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=258;
+var APP_VER=260;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
