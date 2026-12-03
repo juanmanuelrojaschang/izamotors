@@ -1,4 +1,4 @@
-<!--IZAV:261-->
+<!--IZAV:262-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -162,6 +162,11 @@ td{padding:11px 7px;border-bottom:1px solid var(--gris2)}
 .pteL2{font-size:12px;color:var(--mudo);margin-top:1px}
 .pteL3{margin-top:7px;display:flex;flex-wrap:wrap;gap:5px}
 .pteL4{font-size:11px;color:var(--mudo);margin-top:7px}
+.pteF{padding:9px 12px}
+.pteF.abierta{border-color:var(--mudo)}
+.pteCh{font-style:normal;opacity:.5;margin-left:3px}
+.pteDet{border-top:1px solid var(--gris2);margin-top:8px;padding-top:8px}
+.pteF .pteL3:empty{display:none}
 .pteF>div[onclick]{cursor:pointer}
 .pteBtn{width:100%;margin-top:8px}
 /* Filtros: el número es el botón */
@@ -1097,6 +1102,7 @@ tr.sel td{background:var(--rojo-cl)}
 .rkBar{height:9px;border-radius:5px;background:var(--gris2);overflow:hidden;margin:5px 0 4px}
 .rkBar i{display:block;height:100%;background:var(--rojo);border-radius:5px}
 .rkPie{font-size:11px;color:var(--mudo)}
+.rkFila.sinBarra .rkTop{margin-bottom:2px}
 .rkFila.abierta .rkBar i{background:var(--tinta)}
 .mcDet{display:flex;gap:8px;margin-top:9px}
 .mcCol{flex:1;border:1px solid var(--borde);border-radius:9px;padding:8px 6px;
@@ -10761,23 +10767,35 @@ function pintarPendientes(){
         : '')+'</div>';
     return;
   }
+  /* La fila va plegada: placa, qué le falta y el botón para resolverlo.
+     El resto —modelo, cliente, cobro, estado, días— aparece al tocar.
+     Con cuarenta autos en la bandeja, la versión larga obligaba a
+     scrollear tres pantallas para decidir sobre tres carros. */
   z.innerHTML=lista.map(function(o){
     var v=o.vehiculos||{}, c=o.clientes||{};
     var et='';
-    if(ptPendMec(o))et+='<span class="eti e3">Falta mecánico</span> ';
-    if(ptPendEnt(o))et+='<span class="eti e2">Falta registrar entrega</span> ';
+    if(ptPendMec(o))et+='<span class="eti e3">Sin mecánico</span> ';
+    if(ptPendEnt(o))et+='<span class="eti e2">Por entregar</span> ';
     var d=ptDias(o.ingreso), cob=ptCobro(o), ix=PTE.indexOf(o);
-    return '<div class="pteF'+(ptCritico(o)?' critico':'')+'">'+
-      '<div onclick="ptAbrir(\''+String(o.numero).replace(/'/g,'')+'\')">'+
+    var num=String(o.numero).replace(/'/g,'');
+    var ab=(PTE_ABIERTA===o.numero);
+    return '<div class="pteF'+(ptCritico(o)?' critico':'')+(ab?' abierta':'')+'">'+
+      '<div onclick="ptTocar(\''+num+'\')">'+
         '<div class="pteL1"><b>'+esc(v.placa||'—')+'</b>'+
-          '<span>'+esc(otCorto(o.numero))+'</span></div>'+
-        '<div class="pteL2">'+esc([v.marca,v.modelo].filter(Boolean).join(' ')||'—')+
-          ' · '+esc(c.nombre||'—')+'</div>'+
+          '<span>'+esc(otCorto(o.numero))+' <i class="pteCh">'+(ab?'▴':'▾')+'</i></span></div>'+
         '<div class="pteL3">'+et+'</div>'+
-        '<div class="pteL3">'+ptCobroTexto(cob)+'</div>'+
-        '<div class="pteL4">'+esc(estadoBonito(o.estado_taller))+' · '+
-          d+' día'+(d===1?'':'s')+' en taller</div>'+
       '</div>'+
+      (ab
+        ? '<div class="pteDet">'+
+            '<div class="pteL2">'+esc([v.marca,v.modelo].filter(Boolean).join(' ')||'—')+
+              ' · '+esc(c.nombre||'—')+'</div>'+
+            '<div class="pteL3">'+ptCobroTexto(cob)+'</div>'+
+            '<div class="pteL4">'+esc(estadoBonito(o.estado_taller))+' · '+
+              d+' día'+(d===1?'':'s')+' en taller</div>'+
+            '<button class="btn chico sec pteBtn" '+
+              'onclick="event.stopPropagation();ptAbrir(\''+num+'\')">Abrir la OT</button>'+
+          '</div>'
+        : '')+
       (ptPendMec(o)
         ? '<button class="btn chico sec pteBtn" '+
           'onclick="event.stopPropagation();ptAsignarMec('+ix+')">👤 Asignar mecánico</button>'
@@ -10788,6 +10806,13 @@ function pintarPendientes(){
         : '')+
     '</div>';
   }).join('');
+}
+/* Una sola abierta por vez: con dos o tres desplegadas se pierde la
+   ventaja de tener la lista corta. */
+var PTE_ABIERTA=null;
+function ptTocar(num){
+  PTE_ABIERTA=(PTE_ABIERTA===num)?null:num;
+  pintarPendientes();
 }
 /* Asignar mecánico sin entrar a la OT: en esta bandeja hay decenas de
    carros a los que solo les falta eso, y abrir cada orden para un dato
@@ -13196,21 +13221,29 @@ function rkAgrupar(lista,clave){
   return Object.keys(m).map(function(k){return m[k]})
     .sort(function(a,b){return b.monto-a.monto||b.n-a.n});
 }
+/* Sin barra. La lista ya viene ordenada por lo que se eligió medir,
+   así que la barra no agregaba nada — y cuando se ordenaba por visitas
+   mentía, porque dibujaba el monto: el octavo de la lista podía tener
+   la barra más corta y el monto más alto de todos. A la derecha va el
+   número que manda; el otro queda en el pie. */
 function rkBarras(filas,vacio,unidad,porMonto,alTocar){
   if(!filas.length)return '<div class="vacio"><b>'+vacio+'</b></div>';
-  var tope=(porMonto?filas[0].monto:filas[0].n)||1;
   return '<div class="rkMec">'+filas.map(function(f,i){
-    var v=porMonto?f.monto:f.n;
-    return '<div class="rkFila"'+
+    var manda=porMonto
+      ? S(Math.round(f.monto))
+      : f.n+' '+(f.n===1?unidad[0]:unidad[1]);
+    var otro=porMonto
+      ? f.n+' '+(f.n===1?unidad[0]:unidad[1])
+      : S(Math.round(f.monto));
+    return '<div class="rkFila sinBarra"'+
       (alTocar?' onclick="'+alTocar+'(\''+encodeURIComponent(f.k).replace(/'/g,'%27')+
         '\')" style="cursor:pointer"':'')+'>'+
       '<div class="rkTop">'+
         '<span class="pos">'+(i+1)+'</span>'+
         '<b class="nom">'+esc(f.k)+'</b>'+
-        '<span class="mon">'+S(Math.round(f.monto))+'</span>'+
+        '<span class="mon">'+manda+'</span>'+
       '</div>'+
-      '<div class="rkBar"><i style="width:'+Math.max(2,Math.round(v/tope*100))+'%"></i></div>'+
-      '<div class="rkPie">'+f.n+' '+(f.n===1?unidad[0]:unidad[1])+
+      '<div class="rkPie">'+otro+
         ' · '+S(Math.round(f.monto/(f.n||1)))+' cada '+unidad[0]+
         (alTocar?' · toca para ver el detalle':'')+'</div>'+
     '</div>';
@@ -16183,7 +16216,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=261;
+var APP_VER=262;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
