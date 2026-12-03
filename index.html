@@ -1,4 +1,4 @@
-<!--IZAV:275-->
+<!--IZAV:276-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -3324,7 +3324,7 @@ function srvSalidaHTML(filtro,cuantos){
   return '<div class="srvSalida">'+
     (cuantos?'<div class="hint" style="margin:0 0 6px">¿Ninguno es el que buscas?</div>':'')+
     '<button type="button" class="btn sec chico" style="width:100%" '+
-    'onclick="srvAmanoAbrir('+JSON.stringify(String(filtro||''))+')">'+
+    'onclick="srvAmanoBusq()">'+
     '✏️ Escribir este servicio</button></div>';
 }
 function srvPintarLista(fam,filtro){
@@ -3365,10 +3365,10 @@ function srvPintarLista(fam,filtro){
     : '<div class="srvVacio">'+(q
         ? 'Ningún servicio del catálogo dice "'+esc(filtro)+'".'
         : 'Sin servicios en esta familia.')+'</div>';
-  /* Con resultados a la vista no hace falta ofrecer nada más: se elige
-     uno, o se da Agregar con lo escrito y ahí pregunta por los
-     parecidos. */
-  if(q&&!l.length)dl.innerHTML+=srvSalidaHTML(filtro,0);
+  /* Y también con resultados a la vista: que el catálogo devuelva algo
+     no quiere decir que sea lo que se necesita. Sin esto, una búsqueda
+     con un solo resultado que no sirve deja sin salida. */
+  if(q)dl.innerHTML+=srvSalidaHTML(filtro,l.length);
   dl.classList.toggle('on',SRV_ABIERTA);
   srvAcomodarLista();
 }
@@ -3949,6 +3949,18 @@ function mmPedirModelo(marca,modelo,filas){
    cuando la pieza llega, y hasta que no esté la OT no se cierra.
    ============================================================ */
 var FI_UNIDADES=['UND','JGO','LT','GL','MT','KG','PAR','CJA'];
+/* El texto NO puede viajar dentro del onclick: JSON.stringify lo
+   entrega entre comillas dobles y eso cierra el atributo, con lo que
+   el HTML queda partido y el botón no ejecuta nada. Se lee del campo
+   en el momento del toque. */
+function fiAbrirBusq(){
+  var e=$('repBusq');
+  fiAbrir((e&&e.value)||'');
+}
+function srvAmanoBusq(){
+  var e=$('servDesc');
+  srvAmanoAbrir((e&&e.value)||'');
+}
 function fiAbrir(texto){
   var z=$('fiBox'); if(!z)return;
   if(z.style.display!=='none'&&!texto){ fiCerrar(); return }
@@ -4502,7 +4514,7 @@ function invSinResultados(cont,ctx,familia,texto){
       var salida=(cont==='repRes')
         ? '<div style="margin-top:9px">'+
             '<button class="btn sec chico" style="width:100%" '+
-            'onclick="fiAbrir('+JSON.stringify(String(texto||''))+')">'+
+            'onclick="fiAbrirBusq()">'+
             '➕ Cargarla a mano</button></div>'
         : '';
       invMsg(z,'<div class="invVacio">'+
@@ -4681,7 +4693,14 @@ function invPintar(cont,familia){
     '<div class="invLista">'+
     (lista.length?invConSeparadores(ctx,lista)
       :'<div class="invVacio">Nada con esos filtros. Quita uno o escribe distinto.</div>')+
-    '</div>';
+    '</div>'+
+    /* encontrar algo no es encontrar LO que se busca */
+    (cont==='repRes'
+      ? '<div class="invSalida">'+
+          '<div class="hint" style="margin:0 0 6px">¿Ninguno es la pieza?</div>'+
+          '<button class="btn sec chico" style="width:100%" '+
+          'onclick="fiAbrirBusq()">➕ Cargarla a mano</button></div>'
+      : '');
   if(escribiendo){
     var q=document.getElementById(cont+'-q');
     if(q){ q.focus(); try{ q.setSelectionRange(caret,caret) }catch(e){} }
@@ -16680,7 +16699,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=275;
+var APP_VER=276;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
