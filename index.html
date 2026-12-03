@@ -1,4 +1,4 @@
-<!--IZAV:274-->
+<!--IZAV:275-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -4006,20 +4006,46 @@ function parecidosEnCatalogo(tipo,desc,cb){
     .replace(/[^a-z0-9áéíóúñ ]+/gi,' ').split(/\s+/)
     .filter(function(p){return p.length>2}).slice(0,4);
   if(!pal.length){cb([]);return}
-  var pat='%'+pal.join('%')+'%', inv='%'+pal.slice().reverse().join('%')+'%';
   var campo=HAY_BUSCA?'busca':'descripcion';
-  var cond=[campo+'.ilike.'+pat];
-  if(inv!==pat)cond.push(campo+'.ilike.'+inv);
-  /* con una sola palabra larga también, por si el orden no coincide */
+  /* Exigir TODAS las palabras en orden no encuentra casi nada: con
+     "filtro de aceite turbo especial" se buscaba
+     %filtro%aceite%turbo%especial%, que no existe, y el candado se
+     quedaba callado aunque el catálogo tuviera FILTRO DE ACEITE.
+     Se va aflojando: todas, al revés, las dos primeras (que es donde
+     va el nombre de la pieza) y la palabra más larga. */
+  var cond=[], vistos={};
+  function sumar(p){ if(p&&!vistos[p]){vistos[p]=1;cond.push(campo+'.ilike.'+p)} }
+  sumar('%'+pal.join('%')+'%');
+  sumar('%'+pal.slice().reverse().join('%')+'%');
+  if(pal.length>2)sumar('%'+pal.slice(0,2).join('%')+'%');
   var larga=pal.slice().sort(function(a,b){return b.length-a.length})[0];
-  if(larga&&larga.length>4)cond.push(campo+'.ilike.%'+larga+'%');
+  if(larga&&larga.length>4)sumar('%'+larga+'%');
   sb.from('catalogo').select('codigo,codigo2,descripcion,precio,prec1,marca,modelo')
     .eq('tipo',tipo).eq('activo',true).or(cond.join(','))
-    .limit(6).then(function(r){
+    .limit(30).then(function(r){
       var d=r.error?[]:(r.data||[]);
       /* unos repuestos traen el precio en prec1 y otros en precio */
       d.forEach(function(c){ c.precio=Number(c.precio)||Number(c.prec1)||0 });
-      cb(d);
+      /* primero las que comparten más palabras con lo escrito: con la
+         consulta floja vuelven muchas, y las seis que se muestran
+         tienen que ser las seis mejores, no las seis primeras */
+      d.forEach(function(c){
+        var t=mmLlano(c.descripcion);
+        /* Las dos primeras palabras son el nombre de la pieza; las que
+           siguen son apellidos. "filtro de aceite turbo especial"
+           contra LLAVE ESPECIAL DE FILTRO comparte dos palabras igual
+           que FILTRO DE ACEITE, y no es lo mismo. */
+        var n=0;
+        pal.forEach(function(w,i){
+          if(t.indexOf(mmLlano(w))>-1)n+=(i<2?3:1);
+        });
+        /* y si arranca con lo que se escribió, mejor todavía */
+        if(pal[0]&&t.indexOf(mmLlano(pal[0]))===0)n+=2;
+        c._p=n;
+      });
+      d.sort(function(a,b){return b._p-a._p||
+        String(a.descripcion).length-String(b.descripcion).length});
+      cb(d.slice(0,6));
     },function(){ cb([]) });
 }
 /* Pregunta y, si eligen una del catálogo, la usa en vez de crear.
@@ -4106,7 +4132,9 @@ function fiAgregar(){
     LINEAS_REP.push({codigo:'',codigo2:'',desc:desc,precio:pr,cant:cant,
       marca:marca,modelo:modelo,ubicacion:'',unidad:val('fiUnidad')||'UND',
       a_mano:true,fuera_inv:true});
-    auditar('REPUESTO_FUERA_INV','orden',OT_NUM,desc+' · '+cant+'x '+S(pr),pr*cant);
+    /* la bitácora nunca puede tumbar el alta: si la auditoría falla,
+       la pieza igual tiene que quedar en la OT */
+    try{ auditar('REPUESTO_FUERA_INV','orden',OT_NUM,desc+' · '+cant+'x '+S(pr),pr*cant) }catch(e){}
     fiCerrar();
     pintarPresupuestoLista();
     conex(desc+' agregado · ventanilla le pondrá el código');
@@ -4139,7 +4167,7 @@ function agregarServicioAmano(){
       desc:desc,precio:pr,precio_base:pr,cant:1,
       categoria:FAM_AMANO,a_mano:true});
     limpiar();
-    auditar('SERVICIO_A_MANO','orden',OT_NUM,desc+' · '+S(pr),pr);
+    try{ auditar('SERVICIO_A_MANO','orden',OT_NUM,desc+' · '+S(pr),pr) }catch(e){}
     pintarPresupuestoLista();
     conex('Agregado como escrito a mano');
   });
@@ -16652,7 +16680,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=274;
+var APP_VER=275;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
