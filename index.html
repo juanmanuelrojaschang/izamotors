@@ -1,4 +1,4 @@
-<!--IZAV:276-->
+<!--IZAV:277-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -16353,8 +16353,7 @@ function bloqueCierreAsesor(o,t){
             (ASE_VOUCHER?'<img src="'+ASE_VOUCHER+'" style="max-width:150px;border-radius:8px">':'')+'</div>'
         : '')+
       '<div class="fila" style="align-items:flex-end">'+
-        '<div style="min-width:170px"><label>N° de comprobante</label>'+
-          '<input id="aseFact" placeholder="'+(o.comp==='factura'?'F001-004512':'B001-004512')+'"></div>'+
+
         '<div style="min-width:120px"><label>Tu PIN</label>'+
           '<input id="aseClave" type="password" inputmode="numeric" maxlength="6" placeholder="••••"></div>'+
       '</div>'+
@@ -16373,9 +16372,7 @@ function bloqueCierreAsesor(o,t){
 }
 function aseCerrarCobro(){
   var msg=$('aseMsg'),o=ASE_OT,t=aseTotales();
-  var fact=($('aseFact')&&$('aseFact').value||'').trim(),
-      pin=($('aseClave')&&$('aseClave').value||'').trim();
-  if(fact.length<5){msg.innerHTML='<div class="aviso rojo" style="margin:0">Ingresa el comprobante emitido.</div>';return}
+  var pin=($('aseClave')&&$('aseClave').value||'').trim();
   if(pin.length<4){msg.innerHTML='<div class="aviso rojo" style="margin:0">Falta tu PIN.</div>';return}
   if(ASE_CIERRE==='tarjeta'&&!ASE_VOUCHER&&!o.voucher){
     msg.innerHTML='<div class="aviso rojo" style="margin:0">Falta la foto del voucher.</div>';return;
@@ -16396,19 +16393,19 @@ function aseCerrarCobro(){
     }
     function cerrar(url){
       aseGuardarLineas(function(){});
-      var patch={estado_ot:'PAGADA',total_cobrado:t.tot,comprobante:fact,
+      var patch={estado_ot:'PAGADA',total_cobrado:t.tot,
         forma_pago:ASE_CIERRE,pago_validado_por:SESION.nombre,asesor_id:SESION.id,
         est_asesor:new Date().toISOString(),est_caja:new Date().toISOString(),
         ot_pagada:new Date().toISOString()};
       if(url)patch.voucher_url=url;
       sb.from('ordenes').update(patch).eq('id',o.id).then(function(r2){
         if(r2.error){msg.innerHTML='<div class="aviso rojo" style="margin:0">'+r2.error.message+'</div>';return}
-        auditar('COBRA','orden',o.ot,'Comprobante '+fact+' · '+ASE_CIERRE+
+        auditar('COBRA','orden',o.ot,ASE_CIERRE+
                 ' · cerrado por el asesor '+SESION.nombre+
                 (pend.length?' · con '+pend.length+' adicional(es) sin aprobar':''),t.tot);
-        guardarSnapshot(o.id,'PAGADA',ASE_LIN,t.tot,ASE_CIERRE+' · comprobante '+fact+' · '+SESION.nombre);
+        guardarSnapshot(o.id,'PAGADA',ASE_LIN,t.tot,ASE_CIERRE+' · '+SESION.nombre);
         $('asesorLista').innerHTML='<div class="aviso ok"><b>Pago registrado · '+otCorto(o.ot)+'</b><br>'+
-          'Comprobante <b>'+esc(fact)+'</b> · '+ASE_CIERRE+' · '+esc(SESION.nombre)+' · '+S(t.tot)+'<br>'+
+          ASE_CIERRE+' · '+esc(SESION.nombre)+' · '+S(t.tot)+'<br>'+
           'La OT queda <b>PAGADA</b>. El taller registra la entrega cuando el cliente se lleve el vehículo.</div>'+
           '<button class="btn chico sec" style="margin-top:12px" onclick="pintarAsesor()">← Volver a la lista</button>';
         ASE_CIERRE='';ASE_VOUCHER=null;
@@ -16699,7 +16696,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=276;
+var APP_VER=277;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
