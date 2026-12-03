@@ -1,4 +1,4 @@
-<!--IZAV:264-->
+<!--IZAV:265-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -1540,10 +1540,10 @@ tr.sel td{background:var(--rojo-cl)}
                  onblur="invCerrar('repRes')">
           <div class="invRes" id="repRes"></div>
         </div>
-        <div class="fila" style="margin:0 0 10px">
-          <button class="btn sec chico" id="fiBtn" onclick="fiAbrir()">
-            ➕ Repuesto fuera de inventario</button>
-        </div>
+        <!-- El botón de cargar a mano NO vive acá. Aparece dentro del
+             buscador, recién cuando una búsqueda no encuentra nada: era
+             una puerta paralela al mismo nivel que buscar, y la gente
+             entraba por ahí sin buscar. -->
         <div id="fiBox" style="display:none;margin:0 0 12px"></div>
         <div class="aviso info" style="font-size:12.5px">Los repuestos van con <b>precio referencial</b>.
           El precio definitivo lo confirma el asesor de servicio con el cliente.</div>
@@ -3887,9 +3887,9 @@ function mmPedirModelo(marca,modelo,filas){
    cuando la pieza llega, y hasta que no esté la OT no se cierra.
    ============================================================ */
 var FI_UNIDADES=['UND','JGO','LT','GL','MT','KG','PAR','CJA'];
-function fiAbrir(){
+function fiAbrir(texto){
   var z=$('fiBox'); if(!z)return;
-  if(z.style.display!=='none'){ fiCerrar(); return }
+  if(z.style.display!=='none'&&!texto){ fiCerrar(); return }
   z.style.display='';
   z.innerHTML=
     '<div class="srvBox">'+
@@ -3917,11 +3917,65 @@ function fiAbrir(){
       'La OT no se puede cerrar hasta que lo tenga.</div>'+
     '<div id="fiMsg"></div>'+
     '</div>';
-  var d=$('fiDesc'); if(d)d.focus();
+  var d=$('fiDesc');
+  /* lo que ya escribió en el buscador no se vuelve a teclear */
+  if(d&&texto)d.value=String(texto);
+  if(d)d.focus();
+  var bz=$('repRes'); if(bz)bz.classList.remove('on');
 }
 function fiCerrar(){
   var z=$('fiBox'); if(!z)return;
   z.style.display='none'; z.innerHTML='';
+}
+/* ============================================================
+   RED DE SEGURIDAD · ¿esto ya existe en el catálogo?
+   Diez de las piezas cargadas a mano tenían el nombre IDÉNTICO al del
+   catálogo: estaban copiadas de ahí. Antes de crear nada se pregunta.
+   ============================================================ */
+function parecidosEnCatalogo(tipo,desc,cb){
+  if(!sb){cb([]);return}
+  var pal=String(desc||'').toLowerCase()
+    .replace(/[^a-z0-9áéíóúñ ]+/gi,' ').split(/\s+/)
+    .filter(function(p){return p.length>2}).slice(0,4);
+  if(!pal.length){cb([]);return}
+  var pat='%'+pal.join('%')+'%', inv='%'+pal.slice().reverse().join('%')+'%';
+  var campo=HAY_BUSCA?'busca':'descripcion';
+  var cond=[campo+'.ilike.'+pat];
+  if(inv!==pat)cond.push(campo+'.ilike.'+inv);
+  /* con una sola palabra larga también, por si el orden no coincide */
+  var larga=pal.slice().sort(function(a,b){return b.length-a.length})[0];
+  if(larga&&larga.length>4)cond.push(campo+'.ilike.%'+larga+'%');
+  sb.from('catalogo').select('codigo,descripcion,precio,marca,modelo')
+    .eq('tipo',tipo).eq('activo',true).or(cond.join(','))
+    .limit(6).then(function(r){ cb(r.error?[]:(r.data||[])) },
+                   function(){ cb([]) });
+}
+/* Pregunta y, si eligen una del catálogo, la usa en vez de crear. */
+function siNoExiste(tipo,desc,usar,crear){
+  parecidosEnCatalogo(tipo,desc,function(cand){
+    if(!cand.length){ crear(); return }
+    PAR_CAND=cand; PAR_USAR=usar; PAR_CREAR=crear;
+    pregunta('Esto ya está en el catálogo',
+      'Escribiste <b>'+esc(desc)+'</b> y el catálogo ya tiene:'+
+      '<div style="margin:9px 0 0">'+cand.map(function(c,i){
+        return '<button class="btn sec chico" style="width:100%;margin-bottom:6px;'+
+          'text-align:left;white-space:normal;line-height:1.3" '+
+          'onclick="parElegir('+i+')">'+esc(c.descripcion)+
+          '<div class="hint" style="margin:2px 0 0">cód. '+esc(c.codigo)+
+          (c.precio?' · '+S(Math.round(c.precio)):'')+'</div></button>';
+      }).join('')+'</div>'+
+      '<div class="hint" style="margin:6px 0 0">Si ninguna es, créala igual.</div>',
+      [{t:'Ninguna · crearla igual',fn:function(){ PAR_CAND=null;crear() }},
+       {t:'Cancelar',fn:function(){ PAR_CAND=null }}]);
+  });
+}
+var PAR_CAND=null,PAR_USAR=null,PAR_CREAR=null;
+function parElegir(i){
+  var c=PAR_CAND&&PAR_CAND[i]; if(!c)return;
+  var usar=PAR_USAR;
+  PAR_CAND=null;PAR_USAR=null;PAR_CREAR=null;
+  pregCerrar();
+  if(usar)usar(c);
 }
 function fiAgregar(){
   function val(id){ var e=$(id); return e?String(e.value||'').trim():'' }
@@ -3934,13 +3988,22 @@ function fiAgregar(){
   if(LINEAS_REP.filter(function(l){return mmLlano(l.desc)===mmLlano(desc)}).length){
     aviso('Esa pieza ya está en el presupuesto.');return;
   }
-  LINEAS_REP.push({codigo:'',codigo2:'',desc:desc,precio:pr,cant:cant,
-    marca:marca,modelo:modelo,ubicacion:'',unidad:val('fiUnidad')||'UND',
-    a_mano:true,fuera_inv:true});
-  auditar('REPUESTO_FUERA_INV','orden',OT_NUM,desc+' · '+cant+'x '+S(pr),pr*cant);
-  fiCerrar();
-  pintarPresupuestoLista();
-  conex(desc+' agregado · ventanilla le pondrá el código');
+  siNoExiste('REP',desc,function(c){
+    /* eligió la del catálogo: entra como corresponde, con su código */
+    LINEAS_REP.push({codigo:c.codigo,codigo2:'',desc:c.descripcion,
+      precio:Number(c.precio)||pr,cant:cant,
+      marca:c.marca||'',modelo:c.modelo||'',ubicacion:''});
+    fiCerrar(); pintarPresupuestoLista();
+    conex(c.descripcion+' agregado del catálogo');
+  },function(){
+    LINEAS_REP.push({codigo:'',codigo2:'',desc:desc,precio:pr,cant:cant,
+      marca:marca,modelo:modelo,ubicacion:'',unidad:val('fiUnidad')||'UND',
+      a_mano:true,fuera_inv:true});
+    auditar('REPUESTO_FUERA_INV','orden',OT_NUM,desc+' · '+cant+'x '+S(pr),pr*cant);
+    fiCerrar();
+    pintarPresupuestoLista();
+    conex(desc+' agregado · ventanilla le pondrá el código');
+  });
 }
 /* Un servicio que no está en el catálogo.
    NO lleva código. Le ponía uno inventado (AMANO-1, AMANO-2...) con un
@@ -3958,15 +4021,21 @@ function agregarServicioAmano(){
     return mmLlano(l.desc)===mmLlano(desc)||mmLlano(l.desc)===mmLlano(FAM_AMANO+' · '+desc);
   }).length;
   if(repe){aviso('Ese servicio ya está en el presupuesto.');return}
-  LINEAS_SERV.push({codigo:'',codigo2:'',
-    desc:desc,precio:pr,precio_base:pr,cant:1,
-    categoria:FAM_AMANO,a_mano:true});
-  if(d)d.value='';
-  if(pe)pe.value='';
-  SRV_SEL=null; srvDato();
-  auditar('SERVICIO_A_MANO','orden',OT_NUM,desc+' · '+S(pr),pr);
-  pintarPresupuestoLista();
-  conex('Agregado como '+FAM_AMANO.toLowerCase());
+  function limpiar(){ if(d)d.value='';if(pe)pe.value='';SRV_SEL=null;srvDato() }
+  siNoExiste('MO',desc,function(c){
+    LINEAS_SERV.push({codigo:c.codigo,codigo2:'',desc:c.descripcion,
+      precio:Number(c.precio)||pr,precio_base:Number(c.precio)||pr,cant:1});
+    limpiar(); pintarPresupuestoLista();
+    conex(c.descripcion+' agregado del catálogo');
+  },function(){
+    LINEAS_SERV.push({codigo:'',codigo2:'',
+      desc:desc,precio:pr,precio_base:pr,cant:1,
+      categoria:FAM_AMANO,a_mano:true});
+    limpiar();
+    auditar('SERVICIO_A_MANO','orden',OT_NUM,desc+' · '+S(pr),pr);
+    pintarPresupuestoLista();
+    conex('Agregado como escrito a mano');
+  });
 }
 function agregarServicio(){
   if(srvAmano()){ agregarServicioAmano(); return }
@@ -4290,13 +4359,21 @@ function invSinResultados(cont,ctx,familia,texto){
   sb.from('catalogo').select('id',{count:'exact',head:true})
     .eq('tipo','REP').eq('activo',true).then(function(c){
       var n=c.count||0;
+      /* Recién acá —buscó y no hay— se ofrece cargarla a mano, con lo
+         que ya escribió. Así el único camino a crear pasa por buscar. */
+      var salida=(cont==='repRes')
+        ? '<div style="margin-top:9px">'+
+            '<button class="btn sec chico" style="width:100%" '+
+            'onclick="fiAbrir('+JSON.stringify(String(texto||''))+')">'+
+            '➕ Cargarla a mano</button></div>'
+        : '';
       invMsg(z,'<div class="invVacio">'+
         (n===0
-          ? 'No hay <b>ningún repuesto</b> cargado en el catálogo todavía.<br>'+
-            'Usa el campo <b>Otro (fuera de inventario)</b> mientras tanto.'
+          ? 'No hay <b>ningún repuesto</b> cargado en el catálogo todavía.'
           : 'Sin resultados para <b>'+esc(texto||'')+'</b>'+(familia?' en '+familia:'')+
             ' entre los <b>'+n+'</b> repuestos del catálogo.<br>'+
-            'Prueba con una sola palabra, la marca o el código.')+'</div>');
+            'Prueba con una sola palabra, la marca o el código.')+
+        salida+'</div>');
     },function(){
       invMsg(z,'<div class="invVacio">Sin resultados'+(familia?' en '+familia:'')+'.</div>');
     });
@@ -16243,7 +16320,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=264;
+var APP_VER=265;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
