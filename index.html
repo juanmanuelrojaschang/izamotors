@@ -1,4 +1,4 @@
-<!--IZAV:269-->
+<!--IZAV:270-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -226,8 +226,13 @@ td{padding:11px 7px;border-bottom:1px solid var(--gris2)}
 .invMarcas .mc.suya{border-color:var(--rojo);color:var(--rojo);font-weight:700}
 /* La hoja de servicios es una tabla ancha: se lee corrida de lado,
    con la cabecera fija para no perder de vista las columnas. */
-.hojaT{font-size:12px;white-space:nowrap;min-width:900px}
-.hojaT th,.hojaT td{border:1px solid rgba(255,255,255,.14);padding:5px 7px}
+/* Con border-collapse el borde es de la TABLA, no de la celda, y una
+   celda pegada deja pasar esa línea de un píxel con lo que haya
+   debajo. Cada celda dibuja el suyo. */
+.hojaT{font-size:12px;white-space:nowrap;min-width:900px;
+  border-collapse:separate;border-spacing:0}
+.hojaT th,.hojaT td{border-right:1px solid var(--borde);
+  border-bottom:1px solid var(--borde);padding:5px 7px}
 .hojaT thead th{position:sticky;top:0;background:var(--gris2);font-size:10px;
   text-transform:uppercase;letter-spacing:.04em;z-index:2}
 /* Los títulos solo se quedan quietos si scrollea un contenedor, no la
@@ -246,6 +251,27 @@ td{padding:11px 7px;border-bottom:1px solid var(--gris2)}
 .pt-no{background:transparent}
 .hojaT tbody tr:nth-child(even){background:rgba(255,255,255,.03)}
 .hojaT td:nth-child(10){white-space:normal;min-width:180px}
+/* La tabla se lee corrida de lado y a los tres pasos ya no se sabe de
+   qué auto es la fila. El N° y la PLACA se quedan quietos; necesitan
+   fondo propio, porque una celda pegada es transparente y deja ver
+   pasar las de atrás. */
+.hojaT th:nth-child(1),.hojaT td:nth-child(1){position:sticky;left:0}
+/* el corrimiento de la segunda no se adivina: lo mide hojaAnclar con
+   el ancho real de la primera. Puesto a ojo, el título y la celda
+   quedan desfasados y se ve la columna de atrás entre las dos. */
+.hojaT th:nth-child(2),.hojaT td:nth-child(2){position:sticky;
+  left:var(--c1,52px);box-shadow:2px 0 4px -2px rgba(0,0,0,.28)}
+.hojaT tbody td:nth-child(1),.hojaT tbody td:nth-child(2){
+  background:var(--blanco);z-index:1}
+.hojaT tbody tr:nth-child(even) td:nth-child(1),
+.hojaT tbody tr:nth-child(even) td:nth-child(2){background:var(--gris)}
+/* la esquina: cabecera y columna fija a la vez, va encima de todo */
+.hojaT thead th:nth-child(1),.hojaT thead th:nth-child(2){z-index:4}
+/* el recuento de arriba */
+.hojaCuenta{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+.hojaCuenta span{background:var(--gris2);border:1px solid var(--borde);
+  border-radius:20px;padding:3px 10px;font-size:11px;white-space:nowrap}
+.hojaCuenta span b{font-size:12px}
 
 .eti{display:inline-block;padding:4px 10px;border-radius:20px;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .e1{color:var(--mudo);background:var(--gris2)}
@@ -11295,12 +11321,38 @@ var HOJA_COLS=[
   ['aceite','MARCA DE ACEITE'],['flota','FLOTA'],
   ['desc','DESCRIPCIÓN'],['mec1','MECÁNICO'],['total','TOTAL']
 ];
+/* Lo que se hizo ese día, contado. La hoja ya trae una X por trabajo
+   en cada fila: lo único que faltaba era sumarlas, porque contarlas a
+   ojo en una tabla de 50 autos no lo hace nadie. */
+var HOJA_CUENTA=[['ca','Cambio de aceite'],['af','Afinamiento'],
+                 ['frenos','Frenos'],['trio','Trío']];
+function hojaResumenHTML(){
+  if(!HOJA.length)return '';
+  /* un "0 Frenos" no le dice nada a nadie: solo va lo que se hizo */
+  var out=[];
+  HOJA_CUENTA.forEach(function(c){
+    var n=HOJA.filter(function(x){return x[c[0]]}).length;
+    if(n)out.push('<span><b>'+n+'</b> '+c[1]+'</span>');
+  });
+  /* los que no llevan ninguno de los cuatro: casi siempre un
+     diagnóstico o algo suelto, y conviene verlos */
+  var otros=HOJA.filter(function(x){
+    return !HOJA_CUENTA.some(function(c){return x[c[0]]});
+  }).length;
+  if(otros)out.push('<span><b>'+otros+'</b> otros trabajos</span>');
+  /* y los que todavía no terminan, que es lo que mira el jefe */
+  var abiertos=HOJA.filter(function(x){return x.punto}).length;
+  if(abiertos)out.push('<span style="border-color:var(--rojo);color:var(--rojo)">'+
+    '<b>'+abiertos+'</b> sin terminar</span>');
+  return '<div class="hojaCuenta">'+out.join('')+'</div>';
+}
 function hojaPintarTabla(){
   var t=document.getElementById('tablaHoja');if(!t)return;
   var res=document.getElementById('hojaResumen');
   var suma=0;HOJA.forEach(function(x){suma+=x.total});
   if(res)res.innerHTML=HOJA.length
-    ? HOJA.length+' vehículo'+(HOJA.length===1?'':'s')+' · total S/ '+suma.toFixed(2)
+    ? HOJA.length+' vehículo'+(HOJA.length===1?'':'s')+' · total S/ '+suma.toFixed(2)+
+      hojaResumenHTML()
     : 'Sin vehículos recibidos ese día en este local.';
   if(!HOJA.length){ t.innerHTML=''; return }
   var th=HOJA_COLS.map(function(c){return '<th>'+c[1]+'</th>'}).join('');
@@ -11314,7 +11366,23 @@ function hojaPintarTabla(){
     }).join('')+'</tr>';
   }).join('');
   t.innerHTML='<thead><tr>'+th+'</tr></thead><tbody>'+filas+'</tbody>';
+  hojaAnclar(t);
 }
+/* La placa se pega justo donde termina el N°, medido sobre la tabla
+   ya dibujada: el ancho cambia con el número de autos del día (con 9
+   autos el N° ocupa menos que con 120). Si la hoja todavía no está en
+   pantalla la medida da cero, así que se vuelve a intentar. */
+function hojaAnclar(t,intento){
+  t=t||document.getElementById('tablaHoja');
+  if(!t)return;
+  var c=t.querySelector('tbody tr td');
+  if(!c)return;
+  var w=Math.round(c.getBoundingClientRect().width);
+  if(w>0){ t.style.setProperty('--c1',w+'px'); return }
+  if((intento||0)<10)setTimeout(function(){ hojaAnclar(t,(intento||0)+1) },120);
+}
+/* al girar el celular los anchos cambian y la placa queda corrida */
+window.addEventListener('resize',function(){ hojaAnclar() });
 function hojaExcel(){
   if(!HOJA.length){aviso('No hay nada que descargar en esa fecha.');return}
   if(typeof XLSX==='undefined'){
@@ -16562,7 +16630,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=269;
+var APP_VER=270;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
