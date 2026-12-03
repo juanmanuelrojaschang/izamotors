@@ -1,4 +1,4 @@
-<!--IZAV:265-->
+<!--IZAV:269-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -1510,6 +1510,12 @@ tr.sel td{background:var(--rojo-cl)}
               <select id="servFam" onchange="srvFamilia(this.value)">
                 <option value="">— familia de servicio —</option>
               </select>
+              <!-- mientras se escribe un servicio que el catálogo no
+                   tiene, el combo de familia estorba: en su lugar va el
+                   rótulo del cajón, con la salida para volver atrás -->
+              <button type="button" id="servFamAmano" class="btn sec chico"
+                      style="display:none;width:100%;min-height:44px"
+                      onclick="srvAmanoSalir()">✏️ Escrito a mano · volver al catálogo</button>
             </div>
             <div style="flex:2;min-width:200px;position:relative">
               <input id="servDesc" autocomplete="off" placeholder="Toca para ver la lista o escribe"
@@ -3231,7 +3237,10 @@ function srvFamilias(){
   SERVICIOS.forEach(function(s){if(s.categoria)f[s.categoria]=1});
   var l=Object.keys(f).sort();
   if(SERVICIOS.some(function(s){return s.frecuente}))l.unshift(FAM_RECURRENTE);
-  l.push(FAM_AMANO);          /* siempre al final: es la salida, no la entrada */
+  /* El cajón de escribir a mano YA NO está acá. Era una opción más del
+     combo, al mismo nivel que Frenos o Motor, y entrar por ahí no
+     costaba más que elegir una familia de verdad. Ahora aparece recién
+     cuando se buscó un servicio y el catálogo no lo tiene. */
   return l;
 }
 function srvDeFamilia(fam){
@@ -3317,7 +3326,10 @@ function srvPintarLista(fam,filtro){
           '<span class="p">'+S(Number(s.prec1||s.precio||0))+'</span></button>';
       }).join('')
     : '<div class="srvVacio">'+(q
-        ? 'Ningún servicio del catálogo dice "'+esc(filtro)+'".'
+        ? 'Ningún servicio del catálogo dice "'+esc(filtro)+'".'+
+          '<div style="margin-top:9px"><button type="button" class="btn sec chico" '+
+          'style="width:100%" onclick="srvAmanoAbrir('+
+          JSON.stringify(String(filtro||''))+')">✏️ Escribir este servicio</button></div>'
         : 'Sin servicios en esta familia.')+'</div>';
   dl.classList.toggle('on',SRV_ABIERTA);
   srvAcomodarLista();
@@ -3403,11 +3415,30 @@ function srvElegir(cod){
      propia lista de repuestos según el vehículo. */
   if(mmEsServicio(s.descripcion)){ mmPrecargar(); return }
 }
-function srvAmano(){ return ($('servFam')&&$('servFam').value)===FAM_AMANO }
+var SRV_MODO_AMANO=false;
+function srvAmano(){ return SRV_MODO_AMANO }
+/* Se entra acá solo desde el aviso de "el catálogo no lo tiene". */
+function srvAmanoAbrir(txt){
+  SRV_MODO_AMANO=true;
+  SRV_SEL=null; SRV_ABIERTA=false;
+  var d=$('servDesc'); if(d&&txt)d.value=String(txt);
+  var dl=$('servLista'); if(dl)dl.classList.remove('on');
+  srvModoAmano(); srvDato();
+  var pe=$('servPrecio'); if(pe){pe.value='';pe.focus()}
+  conex('Escribí el precio y agregalo');
+}
+function srvAmanoSalir(){
+  if(!SRV_MODO_AMANO)return;
+  SRV_MODO_AMANO=false; srvModoAmano();
+}
 /* El campo de escribir se activa recién al elegir "Otro servicio":
    antes de eso la descripción sigue siendo una lista del catálogo. */
 function srvModoAmano(){
   var on=srvAmano(), d=$('servDesc'), dl=$('servLista'), z=$('servAmanoNota');
+  /* el rótulo de la familia acompaña: si no, el combo dice "Frenos"
+     mientras se escribe algo que no es de frenos */
+  var fz=$('servFamAmano'); if(fz)fz.style.display=on?'':'none';
+  var fc=$('servFam'); if(fc)fc.style.display=on?'none':'';
   if(d){
     d.placeholder=on?'Escribe el servicio que no está en el catálogo'
                     :'Toca para ver la lista o escribe';
@@ -3417,16 +3448,9 @@ function srvModoAmano(){
 }
 function srvFamilia(fam){
   var d=$('servDesc');
-  if(fam===FAM_AMANO){
-    /* se entra a escribir en limpio: lo que estuviera elegido del
-       catálogo no tiene nada que ver con lo que se va a teclear */
-    if(d)d.value='';
-    SRV_SEL=null; srvDato();
-    var pr=$('servPrecio'); if(pr)pr.value='';
-    srvModoAmano();
-    if(d)d.focus();
-    return;
-  }
+  /* elegir una familia es volver al catálogo: no hay familia que
+     lleve a escribir a mano, se llega solo desde "no lo encontré" */
+  srvAmanoSalir();
   srvModoAmano();
   if(d&&SRV_SEL&&srvFamiliaDe(SRV_SEL)!==fam&&SRV_SEL.categoria!==fam){d.value='';SRV_SEL=null;srvDato()}
   /* Al entrar a Mantenimiento queda puesto el mayor, que es el caso
@@ -3945,35 +3969,73 @@ function parecidosEnCatalogo(tipo,desc,cb){
   /* con una sola palabra larga también, por si el orden no coincide */
   var larga=pal.slice().sort(function(a,b){return b.length-a.length})[0];
   if(larga&&larga.length>4)cond.push(campo+'.ilike.%'+larga+'%');
-  sb.from('catalogo').select('codigo,descripcion,precio,marca,modelo')
+  sb.from('catalogo').select('codigo,codigo2,descripcion,precio,prec1,marca,modelo')
     .eq('tipo',tipo).eq('activo',true).or(cond.join(','))
-    .limit(6).then(function(r){ cb(r.error?[]:(r.data||[])) },
-                   function(){ cb([]) });
+    .limit(6).then(function(r){
+      var d=r.error?[]:(r.data||[]);
+      /* unos repuestos traen el precio en prec1 y otros en precio */
+      d.forEach(function(c){ c.precio=Number(c.precio)||Number(c.prec1)||0 });
+      cb(d);
+    },function(){ cb([]) });
 }
-/* Pregunta y, si eligen una del catálogo, la usa en vez de crear. */
+/* Pregunta y, si eligen una del catálogo, la usa en vez de crear.
+   Se elige en dos tiempos: primero se marca una de la lista (queda
+   pintada) y recién después se confirma. Tocar y que entre de una
+   hacía entrar la equivocada sin que nadie la alcanzara a leer. */
 function siNoExiste(tipo,desc,usar,crear){
   parecidosEnCatalogo(tipo,desc,function(cand){
     if(!cand.length){ crear(); return }
-    PAR_CAND=cand; PAR_USAR=usar; PAR_CREAR=crear;
+    PAR_CAND=cand; PAR_USAR=usar; PAR_CREAR=crear; PAR_SEL=null; PAR_TIPO=tipo;
+    var q=parPalabra(tipo);
     pregunta('Esto ya está en el catálogo',
       'Escribiste <b>'+esc(desc)+'</b> y el catálogo ya tiene:'+
-      '<div style="margin:9px 0 0">'+cand.map(function(c,i){
-        return '<button class="btn sec chico" style="width:100%;margin-bottom:6px;'+
-          'text-align:left;white-space:normal;line-height:1.3" '+
-          'onclick="parElegir('+i+')">'+esc(c.descripcion)+
-          '<div class="hint" style="margin:2px 0 0">cód. '+esc(c.codigo)+
-          (c.precio?' · '+S(Math.round(c.precio)):'')+'</div></button>';
-      }).join('')+'</div>'+
-      '<div class="hint" style="margin:6px 0 0">Si ninguna es, créala igual.</div>',
-      [{t:'Ninguna · crearla igual',fn:function(){ PAR_CAND=null;crear() }},
-       {t:'Cancelar',fn:function(){ PAR_CAND=null }}]);
+      '<div id="parLista" style="margin:9px 0 0"></div>'+
+      '<div class="hint" id="parPista" style="margin:6px 0 0">'+
+        'Toca el '+q+' que corresponde.</div>',
+      [{t:'Seleccionar '+q,cierra:false,fn:parConfirmar},
+       {t:'No coincide · crear nuevo '+q,cls:'sec',
+        fn:function(){ parLimpiar();crear() }},
+       {t:'Regresar',cls:'sec',fn:parLimpiar}]);
+    parPintar();
   });
 }
-var PAR_CAND=null,PAR_USAR=null,PAR_CREAR=null;
+var PAR_CAND=null,PAR_USAR=null,PAR_CREAR=null,PAR_SEL=null,PAR_TIPO='';
+function parPalabra(tipo){ return tipo==='MO'?'servicio':'repuesto' }
+function parLimpiar(){ PAR_CAND=null;PAR_USAR=null;PAR_CREAR=null;PAR_SEL=null }
+/* Dibuja la lista y deja el botón de confirmar apagado mientras no
+   haya nada marcado: el botón que no hace nada confunde menos si se
+   ve que todavía no se puede usar. */
+function parPintar(){
+  var z=$('parLista'); if(!z||!PAR_CAND)return;
+  z.innerHTML=PAR_CAND.map(function(c,i){
+    var on=(PAR_SEL===i);
+    return '<button class="btn '+(on?'':'sec ')+'chico" style="width:100%;'+
+      'margin-bottom:6px;text-align:left;white-space:normal;line-height:1.3" '+
+      'onclick="parElegir('+i+')">'+(on?'✓ ':'')+esc(c.descripcion)+
+      '<div class="hint" style="margin:2px 0 0'+(on?';color:inherit;opacity:.85':'')+'">'+
+      'cód. '+esc(c.codigo)+(c.precio?' · '+S(Math.round(c.precio)):'')+
+      '</div></button>';
+  }).join('');
+  var b=$('pregBtns'); b=b&&b.children[0];
+  if(b){ b.style.opacity=(PAR_SEL===null)?'.45':''; }
+}
 function parElegir(i){
-  var c=PAR_CAND&&PAR_CAND[i]; if(!c)return;
-  var usar=PAR_USAR;
-  PAR_CAND=null;PAR_USAR=null;PAR_CREAR=null;
+  if(!PAR_CAND||!PAR_CAND[i])return;
+  PAR_SEL=(PAR_SEL===i)?null:i;
+  var p=$('parPista');
+  if(p)p.textContent=(PAR_SEL===null)
+    ?'Toca el '+parPalabra(PAR_TIPO)+' que corresponde.'
+    :'Listo. Dale a Seleccionar para usar éste.';
+  parPintar();
+}
+function parConfirmar(){
+  if(PAR_SEL===null){
+    var p=$('parPista');
+    if(p){p.textContent='Primero toca cuál de la lista es.';p.style.color='var(--rojo)'}
+    return;
+  }
+  var c=PAR_CAND[PAR_SEL],usar=PAR_USAR;
+  parLimpiar();
   pregCerrar();
   if(usar)usar(c);
 }
@@ -11355,6 +11417,8 @@ function pintarTaller(){
           cliente:c.nombre||'—',nivel:c.nivel||'Plata',estado:o.estado_taller||'RECIBIDO',estado_ot:(otPagadaBD(o)?'PAGADA':(o.estado_ot||'')),
           sede:o.sede_id,prueba:!!o.es_prueba,
           importe:Number(o.total_taller||0),tec:o.mecanico_nombre||'—',ingreso:o.ingreso,
+          reab:o.reabierta_el||null,reab_por:o.reabierta_por||'',
+          cob_previo:Number(o.cobrado_previo||0),
           ingreso:o.ingreso,mins:Math.round((Date.now()-new Date(o.ingreso))/60000)};
       });
       pintarKanbanTaller();
@@ -12436,11 +12500,21 @@ function detectarCotiz(cb){
    catálogo. Si el paso 65 todavía no corrió en esta base, la columna no
    existe y entonces el campo no viaja: la app sigue andando igual. */
 var HAY_AMANO=null;
+/* El paso 71: la marca de "esto ya se le cobró" y la huella de la
+   reapertura. Sin el paso corrido el sistema sigue andando: no se
+   reabre lo cobrado y nada más. */
+var HAY_REAB=null;
+function detectarReab(cb){
+  if(HAY_REAB!==null||!sb){cb&&cb();return}
+  sb.from('ordenes').select('reabierta_el').limit(1).then(function(r){
+    HAY_REAB=!r.error;cb&&cb();
+  },function(){ HAY_REAB=false;cb&&cb() });
+}
 function detectarAmano(cb){
-  if(HAY_AMANO!==null||!sb){cb&&cb();return}
+  if(HAY_AMANO!==null||!sb){detectarReab(cb);return}
   sb.from('orden_detalle').select('a_mano').limit(1).then(function(r){
-    HAY_AMANO=!r.error;cb&&cb();
-  },function(){ HAY_AMANO=false;cb&&cb() });
+    HAY_AMANO=!r.error;detectarReab(cb);
+  },function(){ HAY_AMANO=false;detectarReab(cb) });
 }
 /* Fuera de la operación: las pruebas y las cotizaciones indicativas
    no salen en tableros, bandejas, alertas ni reportes. */
@@ -14143,7 +14217,8 @@ var COLS_ORDEN='id,numero,sede_id,estado_ot,estado_taller,total_taller,total_cob
    no existen, PostgREST rechaza la consulta entera y el asesor se
    queda sin bandeja. */
 function colsOrden(){
-  return COLS_ORDEN+',recepcion_id'+(HAY_RECEPCION?',recepcion_usuario,recepcion_nombre':'');
+  return COLS_ORDEN+',recepcion_id'+(HAY_RECEPCION?',recepcion_usuario,recepcion_nombre':'')+
+         (HAY_REAB?',reabierta_el,reabierta_por,cobrado_previo':'');
 }
 function cargarOrdenesBD(estadosOT,cb,sedeOpt){
   if(!sb){cb([]);return}
@@ -14347,7 +14422,7 @@ function cargarLineasBD(ordenId,cb){
                 nota:l.nota_cambio||'',desp:l.despachado_el||null,desp_por:l.despachado_por||'',
                 por:l.agregado_por||'',sub:l.sub_desc||'',adic:l.adicional||'',
                 cod2:l.codigo2||'',ubic:l.ubicacion||'',marca:l.marca||'',modelo:l.modelo||'',
-                amano:!!l.a_mano,unidad:l.unidad||'',
+                amano:!!l.a_mano,unidad:l.unidad||'',ya_cob:!!l.ya_cobrada,
                 seq:l.orden_linea||0};
       }),true);
     },function(){cb([],false)});
@@ -14505,16 +14580,35 @@ var VENT_REABRE_A='PRELIM2_APROBADA';
    corregirlo. Pedirle permiso al jefe para cada repuesto mal puesto
    paraba el mostrador. */
 function ventPuedeReabrir(){ return esAdminTaller()||esJefeTaller()||esVentanilla() }
-/* Una orden cobrada no se reabre, igual que no se anula: la plata ya
-   pasó por caja y por el cuadre con Real Systems. */
+/* Una cobrada SÍ se reabre: aparecen cosas después del cierre y
+   dejarla trabada obligaba a anular la orden entera. Lo que no se
+   toca es lo ya facturado: esos ítems quedan marcados y caja no los
+   vuelve a cobrar. Y se reabre UNA sola vez: la segunda vuelta sobre
+   una orden cobrada ya no es una corrección, es otra orden. */
 function ventMotivoNoReabre(o){
   if(ordenAnulada(o.estado_ot,o.estado_taller))return 'Esta orden está anulada.';
-  if(ordenPagada(o.estado_ot,o.estado_taller))
-    return 'Ya está cobrada: lo que se facturó no se toca desde acá. '+
-           'Si hay que sacar una línea, va por una solicitud de anulación.';
   if(!ventPuedeReabrir())
-    return 'Solo el jefe de taller o un administrador puede reabrirla.';
+    return 'Solo el jefe de taller, ventanilla o un administrador puede reabrirla.';
+  if(o.reab)
+    return 'Esta orden ya se reabrió una vez'+
+           (o.reab_por?' ('+esc(o.reab_por)+')':'')+'. '+
+           'Lo que falte va por una orden nueva o por una solicitud de anulación.';
+  if(ordenPagada(o.estado_ot,o.estado_taller)&&!HAY_REAB)
+    return 'Ya está cobrada y todavía falta correr el paso 71 en la base, '+
+           'así que no hay dónde marcar lo que ya se facturó.';
   return '';
+}
+/* Lo cobrado queda congelado: se marca ítem por ítem antes de soltar
+   la orden, para que caja sepa qué no volver a cobrar. */
+function ventCongelarCobrado(o,cb){
+  if(!ordenPagada(o.estado_ot,o.estado_taller)||!HAY_REAB){cb(true);return}
+  sb.from('orden_detalle').update({ya_cobrada:true})
+    .eq('orden_id',o.id).neq('cobrado',false)
+    .select('id').then(function(r){
+      if(r&&r.error){ aviso('No se pudo marcar lo ya cobrado: '+r.error.message+
+        '\n\nLa orden NO se reabrió.'); cb(false); return }
+      cb(true);
+    },function(){ aviso('Sin conexión: no se marcó lo cobrado, la orden no se reabrió.');cb(false) });
 }
 /* Las entregadas viven en dos campos distintos: la OT cobrada o
    aprobada está en estado_ot, y el auto entregado en estado_taller.
@@ -14594,10 +14688,25 @@ function ventReabrir(id){
   if(!o)return;
   var motivo=ventMotivoNoReabre(o);
   if(motivo){ aviso(motivo,otCorto(o.ot)+' · '+esc(o.placa)); return }
+  var pagada=ordenPagada(o.estado_ot,o.estado_taller);
   confirmar('Reabrir <b>'+otCorto(o.ot)+' · '+esc(o.placa)+'</b>.\n\n'+
+    (pagada
+      ? 'Esta orden YA SE COBRÓ ('+S(Math.round(o.cobrado||o.total))+'). '+
+        'Lo facturado queda marcado y caja no lo vuelve a cobrar: '+
+        'solo cobrará lo que agregues ahora.\n\n'
+      : '')+
     'Vuelve a la pestaña Órdenes para codificar de nuevo. '+
-    'La OT definitiva queda sin aprobar hasta que la armes otra vez.',function(){
-    sb.from('ordenes').update({estado_ot:VENT_REABRE_A})
+    'La OT definitiva queda sin aprobar hasta que la armes otra vez.\n\n'+
+    'Se reabre UNA sola vez.',function(){
+   ventCongelarCobrado(o,function(ok){
+    if(!ok)return;
+    var patch={estado_ot:VENT_REABRE_A};
+    if(HAY_REAB){
+      patch.reabierta_el=new Date().toISOString();
+      patch.reabierta_por=(SESION&&SESION.nombre)||'';
+      if(pagada)patch.cobrado_previo=Number(o.cobrado||0);
+    }
+    sb.from('ordenes').update(patch)
       .eq('id',id).select('id').then(function(r){
         if(r&&r.error){ aviso('No se pudo reabrir: '+r.error.message); return }
         /* una actualización que no tocó ninguna fila vuelve sin error:
@@ -14608,10 +14717,12 @@ function ventReabrir(id){
           return;
         }
         try{ auditar('REABRE_OT','orden',o.ot,
-             'Reabierta desde ventanilla · estaba en '+(o.estado_ot||'—')) }catch(e){}
+             'Reabierta desde ventanilla · estaba en '+(o.estado_ot||'—')+
+             (pagada?' · cobrada '+S(Math.round(o.cobrado||0))+' congelada':'')) }catch(e){}
         conex(otCorto(o.ot)+' reabierta · está en Órdenes');
         ventTab('ordenes');
       },function(){ aviso('Sin conexión: no se reabrió.') });
+   });
   },'Reabrir');
 }
 function ventPintarLista(res,lista){
@@ -15243,6 +15354,11 @@ var VENT_ABIERTA=-1;
 function ventToggleLinea(i){
   VENT_ABIERTA=(VENT_ABIERTA===i)?-1:i;
   ventRender();
+  /* al abrir una línea que ya trae código, se revisa sola: el cruce
+     viejo no se ve si hay que volver a teclear el código para que
+     aparezca el aviso */
+  var l=VENT_LIN[VENT_ABIERTA];
+  if(l&&l.tipo==='REP'&&String(l.cod_alm||'').trim())ventCodMirar(VENT_ABIERTA);
 }
 function ventFila(l,i){
   var esRep=(l.tipo==='REP'),off=l.incluir?'':'disabled ',abierta=(VENT_ABIERTA===i);
@@ -15253,6 +15369,7 @@ function ventFila(l,i){
       '<span class="vl-des">'+l.desc+
         (l.cambio==='A'?' <span class="eti e4">nuevo</span>':'')+
         (l.amano?' <span class="eti e3">fuera de inventario</span>':'')+
+        (l.ya_cob?' <span class="eti e4">ya cobrado</span>':'')+
         ((faltaCod||l.marca||l.cod_alm)
           ? '<span class="vl-sub">'+
               (faltaCod?'<b style="color:var(--rojo)">sin código</b>':'')+
@@ -15271,8 +15388,9 @@ function ventFila(l,i){
       '<label class="ancho">Descripción<input value="'+String(l.desc||'').replace(/"/g,'&quot;')+
         '" style="'+mini+'" '+off+'oninput="ventDesc('+i+',this.value)"></label>'+
       (esRep
-        ? '<label>Código<input value="'+(l.cod_alm||'')+'" placeholder="cód." style="'+mini+'" '+off+
-            'oninput="ventCod('+i+',this.value)"></label>'+
+        ? '<label class="ancho">Código<input value="'+(l.cod_alm||'')+'" placeholder="cód." style="'+mini+'" '+off+
+            'oninput="ventCod('+i+',this.value)">'+
+            '<div class="hint" id="vcodMsg'+i+'" style="margin:3px 0 0;line-height:1.3"></div></label>'+
           '<label>Código 2<input value="'+(l.cod2||'')+'" placeholder="cód. 2" style="'+mini+'" '+off+
             'oninput="ventCod2('+i+',this.value)"></label>'+
           '<label>Ubicación<input value="'+(l.ubic||'')+'" placeholder="estante" style="'+mini+'" '+off+
@@ -15306,6 +15424,88 @@ function ventCod(i,v){
   var z=document.getElementById('ventSinCod');
   if(z){var n=VENT_LIN.filter(function(l){return l.incluir&&l.tipo==='REP'&&!l.cod_alm}).length;
     z.innerHTML=n?'<div class="aviso rojo" style="margin-top:12px">'+n+' repuesto(s) sin código de stock.</div>':''}
+  ventCodMirarLuego(i);
+}
+/* ============================================================
+   EL CÓDIGO QUE SE ESCRIBE SOBRE OTRA PIEZA
+   El campo de código es texto libre y nunca se contrastó con el
+   catálogo: A.MANG.INY (manguera de INYECTORES) terminó puesto dos
+   veces sobre una manguera de VACÍO, y el almacén descargó la pieza
+   equivocada. No se bloquea —el preciario se queda corto a veces—
+   pero se dice en voz alta de qué pieza es ese código.
+   ============================================================ */
+var VCOD_T=null, VCOD_CACHE={};
+function ventCodMirarLuego(i){
+  if(VCOD_T)clearTimeout(VCOD_T);
+  var z=$('vcodMsg'+i); if(z)z.innerHTML='';
+  VCOD_T=setTimeout(function(){ ventCodMirar(i) },450);
+}
+/* ¿el nombre escrito y el del catálogo hablan de la misma pieza?
+   Contar palabras compartidas a secas no sirve: "manguera de vacío"
+   y "manguera de inyectores" comparten dos de tres y son piezas
+   distintas, mientras que "3 cintillos" y "CINTILLO 4.8 X 150 MM"
+   no comparten ninguna y son la misma. Se tiran las medidas, se
+   compara por raíz, y cuando lo escrito es corto se exige que TODO
+   calce: con dos palabras, una sola coincidencia no dice nada. */
+function vcodPalabras(t){
+  return mmLlano(t).split(' ').filter(function(p){
+    return p.length>2 && !/^\d/.test(p);
+  });
+}
+function vcodRaiz(p){ return p.length>5?p.slice(0,5):p }
+function vcodHay(p,lista){
+  var r=vcodRaiz(p);
+  for(var i=0;i<lista.length;i++){
+    var q=lista[i];
+    if(p===q||p.indexOf(vcodRaiz(q))===0||q.indexOf(r)===0)return true;
+  }
+  return false;
+}
+function vcodParecido(a,b){
+  var A=vcodPalabras(a),B=vcodPalabras(b);
+  if(!A.length||!B.length)return false;
+  if(A.length>B.length){var t=A;A=B;B=t}
+  var n=0;
+  A.forEach(function(p){ if(vcodHay(p,B))n++ });
+  return A.length<=2 ? n===A.length : n/A.length>=0.6;
+}
+/* Escribir el código dentro del nombre ("Bujías TR6B-10") es la
+   misma pieza, aunque no comparta una sola palabra con el catálogo.
+   Si el aviso salta ahí, nadie le va a creer cuando importe. */
+function vcodMismo(desc,c){
+  var d=mmLlano(desc), k=mmLlano(c.codigo), k2=mmLlano(c.codigo2||'');
+  if(k&&k.length>2&&d.indexOf(k)>-1)return true;
+  if(k2&&k2.length>2&&d.indexOf(k2)>-1)return true;
+  return vcodParecido(desc,c.descripcion);
+}
+function vcodPinta(i,html){ var z=$('vcodMsg'+i); if(z)z.innerHTML=html }
+function ventCodMirar(i){
+  var l=VENT_LIN[i]; if(!l)return;
+  var cod=String(l.cod_alm||'').trim();
+  if(!cod){ vcodPinta(i,''); return }
+  if(VCOD_CACHE[cod]!==undefined){ vcodDecir(i,VCOD_CACHE[cod]); return }
+  if(!sb){ vcodPinta(i,''); return }
+  vcodPinta(i,'<span style="color:var(--mudo)">buscando el código…</span>');
+  sb.from('catalogo').select('codigo,codigo2,descripcion')
+    .eq('activo',true).or('codigo.eq.'+cod+',codigo2.eq.'+cod)
+    .limit(1).then(function(r){
+      var c=(!r.error&&r.data&&r.data[0])?r.data[0]:null;
+      VCOD_CACHE[cod]=c;
+      vcodDecir(i,c);
+    },function(){ vcodPinta(i,'') });
+}
+function vcodDecir(i,c){
+  var l=VENT_LIN[i]; if(!l)return;
+  if(!c){
+    vcodPinta(i,'<b style="color:var(--rojo)">⚠ ese código no está en el catálogo.</b>');
+    return;
+  }
+  if(vcodMismo(l.desc,c)){
+    vcodPinta(i,'<span style="color:var(--verde)">✓ '+esc(c.descripcion)+'</span>');
+  }else{
+    vcodPinta(i,'<b style="color:var(--rojo)">⚠ ese código es de '+esc(c.descripcion)+
+      '</b><br><span style="color:var(--mudo)">y la línea dice «'+esc(l.desc)+'»</span>');
+  }
 }
 function ventDesc(i,v){VENT_LIN[i].desc=v}
 function ventCod2(i,v){VENT_LIN[i].cod2=v.trim()}
@@ -15339,12 +15539,27 @@ function ventRestaurar(i){
 function ventAgregarLibre(){
   var d=(document.getElementById('ventLibre').value||'').trim(),p=Number(document.getElementById('ventLibreP').value)||0;
   if(!d){aviso('Escribe la descripción.');return}
-  /* Nace fuera del catálogo igual que lo del taller: si no se marca,
-     el reporte de creados a mano no lo ve y la pieza nunca entra a la
-     lista de candidatas a oficializar. */
-  VENT_LIN.push({id:null,tipo:'REP',desc:d,cant:1,precio:p,final:p,stock:true,cod_alm:'',incluir:true,
-    amano:true,cambio:'A',orig:'',nota:'agregado en ventanilla'});
-  ventRender();
+  /* La misma red que el taller y los servicios: este camino era el
+     único que seguía creando a ciegas. */
+  siNoExiste('REP',d,function(c){
+    VENT_LIN.push({id:null,tipo:'REP',desc:c.descripcion,cant:1,
+      precio:Number(c.precio)||p,final:Number(c.precio)||p,stock:true,
+      cod_alm:c.codigo||'',cod2:c.codigo2||'',marca:c.marca||'',modelo:c.modelo||'',
+      incluir:true,cambio:'A',orig:'',nota:'agregado en ventanilla del catálogo'});
+    ventLibreLimpiar(); ventRender();
+    conex(c.descripcion+' agregado del catálogo');
+  },function(){
+    /* Nace fuera del catálogo igual que lo del taller: si no se marca,
+       el reporte de creados a mano no lo ve y la pieza nunca entra a la
+       lista de candidatas a oficializar. */
+    VENT_LIN.push({id:null,tipo:'REP',desc:d,cant:1,precio:p,final:p,stock:true,cod_alm:'',incluir:true,
+      amano:true,cambio:'A',orig:'',nota:'agregado en ventanilla'});
+    ventLibreLimpiar(); ventRender();
+  });
+}
+function ventLibreLimpiar(){
+  var a=document.getElementById('ventLibre'),b=document.getElementById('ventLibreP');
+  if(a)a.value=''; if(b)b.value='';
 }
 /* Guarda todas las líneas en la base y luego ejecuta cb */
 function ventGuardarLineas(cb){
@@ -16143,19 +16358,28 @@ function abrirCobro(id){
     });
   });
 }
+/* Lo que ya se facturó en la vuelta anterior no se vuelve a cobrar:
+   la orden se reabrió para agregar, no para cobrar dos veces. */
+function cajaYaCobrado(){
+  return CAJA_LIN.filter(function(l){return l.ya_cob})
+    .reduce(function(a,l){return a+(Number(l.final)||0)*Number(l.cant||1)},0);
+}
+function cajaPorCobrar(){
+  return CAJA_LIN.filter(function(l){return !l.ya_cob});
+}
 function cajaTotal(){
-  return CAJA_LIN.reduce(function(a,l){return a+(Number(l.final)||0)*Number(l.cant||1)},0);
+  return cajaPorCobrar().reduce(function(a,l){return a+(Number(l.final)||0)*Number(l.cant||1)},0);
 }
 function renderCobro(){
   var o=CAJA_OT,tot=cajaTotal();
-  var snap={lineas:CAJA_LIN.map(function(l){return {d:l.desc,c:l.cant,p:l.final,x:0,k:l.cambio}}),total:tot};
+  var snap={lineas:cajaPorCobrar().map(function(l){return {d:l.desc,c:l.cant,p:l.final,x:0,k:l.cambio}}),total:tot};
   var bloqueCajero=
     '<div class="fila" style="margin-top:12px;align-items:flex-end">'+
       '<div style="min-width:170px"><label>Cajero que autoriza</label><select id="cajaUser">'+
         '<option value="">— seleccionar —</option>'+CAJEROS.map(function(c){
           return '<option value="'+c.u+'"'+(SESION&&SESION.usuario===c.u?' selected':'')+'>'+c.n+'</option>'}).join('')+'</select></div>'+
       '<div style="min-width:120px'+(CAJA_MODO==='efectivo'?'':';display:none')+'"><label>Clave del cajero</label><input id="cajaClave" type="password" inputmode="numeric" maxlength="6" placeholder="••••"></div>'+
-      '<div style="min-width:170px"><label>N° de comprobante</label><input id="cajaFact" placeholder="'+(o.comp==='factura'?'F001-004512':'B001-004512')+'"></div>'+
+
     '</div>';
   var cuerpo='';
   if(CAJA_MODO==='validar'){
@@ -16205,8 +16429,25 @@ function renderCobro(){
     bloqueAprob(o,CAJA_LIN)+
     '<div class="hint">Comprobante: <b>'+o.comp+'</b>'+(o.ruc?' · RUC '+o.ruc:'')+
       (o.estado_taller!=='LISTO'&&o.estado_taller!=='ENTREGADO'?' · <span class="eti e3">vehículo aún en taller</span>':'')+'</div>'+
-    facturaNegra(snap,'OT a cobrar')+cajaAlmacen()+cuerpo+
+    facturaNegra(snap,'OT a cobrar')+cajaYaCobradoBloque()+cajaAlmacen()+cuerpo+
     '<div id="cajaMsg" style="margin-top:10px"></div>';
+}
+/* Lo que se cobró antes de reabrir: va a la vista para que el cajero
+   sepa por qué el total no cuadra con el de la OT, pero no se suma. */
+function cajaYaCobradoBloque(){
+  var ya=CAJA_LIN.filter(function(l){return l.ya_cob});
+  if(!ya.length)return '';
+  var m=cajaYaCobrado();
+  return '<div class="card" style="margin:12px 0 0;border-left:4px solid var(--verde)">'+
+    '<b style="font-size:14px">Ya cobrado antes · '+S(Math.round(m))+'</b>'+
+    '<div class="hint" style="margin:4px 0 8px">Esta orden se reabrió. '+
+      'Estos '+ya.length+' ítem(s) ya se le facturaron al cliente y NO se vuelven a cobrar.</div>'+
+    '<div style="overflow-x:auto"><table><tr><th>Ítem</th><th class="der">Cant</th><th class="der">Importe</th></tr>'+
+    ya.map(function(l){
+      return '<tr style="opacity:.6"><td>'+esc(l.desc)+'</td>'+
+        '<td class="num der">'+l.cant+'</td>'+
+        '<td class="num der">'+S(Math.round((Number(l.final)||0)*Number(l.cant||1)))+'</td></tr>';
+    }).join('')+'</table></div></div>';
 }
 /* referencia interna de almacén: no va en el comprobante del cliente */
 function cajaAlmacen(){
@@ -16256,12 +16497,11 @@ function cajaRechazarVoucherYa(m){
 }
 function confirmarCobro(modo){
   var uid=($('cajaUser').value||''),clave=($('cajaClave').value||'').trim(),
-      fact=($('cajaFact').value||'').trim(),msg=$('cajaMsg');
+      msg=$('cajaMsg');
   var caj=CAJEROS.filter(function(c){return c.u===uid})[0];
   if(!caj){aviso('Selecciona el cajero que autoriza.');return}
   var esEfectivo=(modo==='efectivo');
   if(esEfectivo&&clave.length<4){aviso('En efectivo se requiere la clave del cajero.');$('cajaClave').focus();return}
-  if(fact.length<5){aviso('Ingresa el comprobante emitido.');$('cajaFact').focus();return}
   if(modo==='tarjeta'&&!CAJA_VOUCHER){aviso('Falta la foto del voucher.');return}
   var tot=cajaTotal(),o=CAJA_OT;
   msg.innerHTML='<div class="hint">Validando…</div>';
@@ -16288,15 +16528,17 @@ function confirmarCobro(modo){
   },function(){msg.innerHTML='<div class="aviso rojo">Sin conexión con la base.</div>'});
 
   function cerrar(cajeroId,forma,voucherUrl){
-    var patch={estado_ot:'PAGADA',total_cobrado:tot,comprobante:fact,forma_pago:forma,
+    /* total_cobrado es lo que el cliente pagó en TOTAL por esta orden:
+       si hubo una vuelta anterior, se suma, no se pisa. */
+    var patch={estado_ot:'PAGADA',total_cobrado:tot+cajaYaCobrado(),forma_pago:forma,
       cajero_id:cajeroId,pago_validado_por:caj.n,est_caja:new Date().toISOString(),ot_pagada:new Date().toISOString()};
     if(voucherUrl)patch.voucher_url=voucherUrl;
     sb.from('ordenes').update(patch).eq('id',o.id).then(function(r2){
       if(r2.error){msg.innerHTML='<div class="aviso rojo">'+r2.error.message+'</div>';return}
-      auditar('COBRA','orden',o.ot,'Comprobante '+fact+' · '+forma+(modo==='tarjeta_validada'?' (validado voucher del asesor)':'')+' · '+caj.n,tot);
-      guardarSnapshot(o.id,'PAGADA',CAJA_LIN,tot,forma+' · comprobante '+fact+' · '+caj.n);
+      auditar('COBRA','orden',o.ot,forma+(modo==='tarjeta_validada'?' (validado voucher del asesor)':'')+' · '+caj.n,tot);
+      guardarSnapshot(o.id,'PAGADA',cajaPorCobrar(),tot,forma+' · '+caj.n);
       $('cajaZona').innerHTML='<div class="aviso ok"><b>Pago registrado · '+otCorto(o.ot)+'</b><br>'+
-        'Comprobante <b>'+esc(fact)+'</b> · '+forma+' · '+esc(caj.n)+' · '+S(tot)+'<br>'+
+        forma+' · '+esc(caj.n)+' · '+S(tot)+'<br>'+
         'La OT queda <b>PAGADA</b>. El taller registra la entrega cuando el cliente se lleve el vehículo.</div>'+
         '<button class="btn chico sec" style="margin-top:12px" onclick="pintarCaja()">← Volver a la lista</button>';
     },function(){});
@@ -16320,7 +16562,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=265;
+var APP_VER=269;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
