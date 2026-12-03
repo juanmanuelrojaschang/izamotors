@@ -1,4 +1,4 @@
-<!--IZAV:270-->
+<!--IZAV:271-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -272,6 +272,9 @@ td{padding:11px 7px;border-bottom:1px solid var(--gris2)}
 .hojaCuenta span{background:var(--gris2);border:1px solid var(--borde);
   border-radius:20px;padding:3px 10px;font-size:11px;white-space:nowrap}
 .hojaCuenta span b{font-size:12px}
+/* el pie con la salida a escribir a mano, al final de la lista */
+.srvSalida{padding:9px;border-top:1px solid var(--borde);background:var(--gris)}
+.invSalida{padding:9px;border-top:1px solid var(--borde);background:var(--gris)}
 
 .eti{display:inline-block;padding:4px 10px;border-radius:20px;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .e1{color:var(--mudo);background:var(--gris2)}
@@ -3316,6 +3319,14 @@ function srvPintarFamilias(){
    despliega al tocar el campo, y la idea es poder mirar antes de
    escribir. */
 var SRV_ABIERTA=false;
+/* El botón de escribir a mano, al pie de la lista del catálogo. */
+function srvSalidaHTML(filtro,cuantos){
+  return '<div class="srvSalida">'+
+    (cuantos?'<div class="hint" style="margin:0 0 6px">¿Ninguno es el que buscas?</div>':'')+
+    '<button type="button" class="btn sec chico" style="width:100%" '+
+    'onclick="srvAmanoAbrir('+JSON.stringify(String(filtro||''))+')">'+
+    '✏️ Escribir este servicio</button></div>';
+}
 function srvPintarLista(fam,filtro){
   var dl=$('servLista');if(!dl)return;
   /* sin tildes de los dos lados: "diagnostico" encuentra Diagnóstico */
@@ -3352,11 +3363,13 @@ function srvPintarLista(fam,filtro){
           '<span class="p">'+S(Number(s.prec1||s.precio||0))+'</span></button>';
       }).join('')
     : '<div class="srvVacio">'+(q
-        ? 'Ningún servicio del catálogo dice "'+esc(filtro)+'".'+
-          '<div style="margin-top:9px"><button type="button" class="btn sec chico" '+
-          'style="width:100%" onclick="srvAmanoAbrir('+
-          JSON.stringify(String(filtro||''))+')">✏️ Escribir este servicio</button></div>'
+        ? 'Ningún servicio del catálogo dice "'+esc(filtro)+'".'
         : 'Sin servicios en esta familia.')+'</div>';
+  /* La salida va SIEMPRE que se haya buscado algo, encuentre o no.
+     Dejarla solo para la lista vacía la escondía justo en el caso
+     normal: se busca "aire acondicionado", el catálogo devuelve tres
+     parecidos, ninguno es, y no queda por dónde salir. */
+  if(q)dl.innerHTML+=srvSalidaHTML(filtro,l.length);
   dl.classList.toggle('on',SRV_ABIERTA);
   srvAcomodarLista();
 }
@@ -4130,8 +4143,18 @@ function agregarServicio(){
   var s=SRV_SEL;
   if(!s){
     var v=($('servDesc')&&$('servDesc').value||'').trim();
-    aviso(v?('No encuentro el servicio "'+v+'". Elige uno de la lista.')
-           :'Escribe o elige un servicio.');
+    if(!v){ aviso('Escribe o elige un servicio.'); return }
+    /* Acá terminaba el camino: "elige uno de la lista" y nada más que
+       hacer si lo que se necesita no está en el catálogo. El candado
+       no era no dejar escribir, era no dejar escribir SIN buscar —y
+       para llegar hasta este botón ya se buscó. */
+    pregunta('Ese servicio no está en el catálogo',
+      'No encuentro <b>'+esc(v)+'</b> entre los servicios del catálogo.',
+      [{t:'✏️ Escribirlo a mano',fn:function(){ srvAmanoAbrir(v) }},
+       {t:'Elegir uno de la lista',cls:'sec',fn:function(){
+          var d=$('servDesc'); if(d){SRV_ABIERTA=true;srvPintarLista($('servFam')&&$('servFam').value,v);d.focus()}
+        }},
+       {t:'Cancelar',cls:'sec'}]);
     return;
   }
   if(mmEsServicio(s.descripcion)){ mmPrecargar(); return }
@@ -4571,6 +4594,19 @@ function invFiltrarMarca(cont,m){
   var z=document.getElementById(cont);
   if(z)z.scrollTop=0;
 }
+/* El "cargarla a mano" al pie de los resultados. Solo en el buscador
+   del jefe de taller: en la tienda y en el resto no se crea nada. */
+function invSalidaHTML(cont,cuantos){
+  if(cont!=='repRes')return '';
+  var e=document.getElementById(cont+'-q')||document.getElementById('repBusq');
+  var txt=(e&&e.value)||'';
+  if(!String(txt).trim())return '';
+  return '<div class="invSalida">'+
+    (cuantos?'<div class="hint" style="margin:0 0 6px">¿Ninguno es la pieza?</div>':'')+
+    '<button class="btn sec chico" style="width:100%" '+
+    'onclick="fiAbrir('+JSON.stringify(String(txt))+')">'+
+    '➕ Cargarla a mano</button></div>';
+}
 function invPintar(cont,familia){
   var ctx=INV_CTX[cont],z=document.getElementById(cont);
   if(!ctx||!z)return;
@@ -4631,7 +4667,9 @@ function invPintar(cont,familia){
     '<div class="invLista">'+
     (lista.length?invConSeparadores(ctx,lista)
       :'<div class="invVacio">Nada con esos filtros. Quita uno o escribe distinto.</div>')+
-    '</div>';
+    '</div>'+
+    /* la salida también cuando SÍ hubo resultados pero ninguno sirve */
+    invSalidaHTML(cont,lista.length);
   if(escribiendo){
     var q=document.getElementById(cont+'-q');
     if(q){ q.focus(); try{ q.setSelectionRange(caret,caret) }catch(e){} }
@@ -16630,7 +16668,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=270;
+var APP_VER=271;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
