@@ -1,4 +1,4 @@
-<!--IZAV:271-->
+<!--IZAV:272-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -3365,11 +3365,10 @@ function srvPintarLista(fam,filtro){
     : '<div class="srvVacio">'+(q
         ? 'Ningún servicio del catálogo dice "'+esc(filtro)+'".'
         : 'Sin servicios en esta familia.')+'</div>';
-  /* La salida va SIEMPRE que se haya buscado algo, encuentre o no.
-     Dejarla solo para la lista vacía la escondía justo en el caso
-     normal: se busca "aire acondicionado", el catálogo devuelve tres
-     parecidos, ninguno es, y no queda por dónde salir. */
-  if(q)dl.innerHTML+=srvSalidaHTML(filtro,l.length);
+  /* Con resultados a la vista no hace falta ofrecer nada más: se elige
+     uno, o se da Agregar con lo escrito y ahí pregunta por los
+     parecidos. */
+  if(q&&!l.length)dl.innerHTML+=srvSalidaHTML(filtro,0);
   dl.classList.toggle('on',SRV_ABIERTA);
   srvAcomodarLista();
 }
@@ -4144,17 +4143,10 @@ function agregarServicio(){
   if(!s){
     var v=($('servDesc')&&$('servDesc').value||'').trim();
     if(!v){ aviso('Escribe o elige un servicio.'); return }
-    /* Acá terminaba el camino: "elige uno de la lista" y nada más que
-       hacer si lo que se necesita no está en el catálogo. El candado
-       no era no dejar escribir, era no dejar escribir SIN buscar —y
-       para llegar hasta este botón ya se buscó. */
-    pregunta('Ese servicio no está en el catálogo',
-      'No encuentro <b>'+esc(v)+'</b> entre los servicios del catálogo.',
-      [{t:'✏️ Escribirlo a mano',fn:function(){ srvAmanoAbrir(v) }},
-       {t:'Elegir uno de la lista',cls:'sec',fn:function(){
-          var d=$('servDesc'); if(d){SRV_ABIERTA=true;srvPintarLista($('servFam')&&$('servFam').value,v);d.focus()}
-        }},
-       {t:'Cancelar',cls:'sec'}]);
+    /* Lo escrito no está en el catálogo: va por el mismo camino que lo
+       escrito a mano, que ya pregunta por los parecidos antes de crear
+       nada. Un paso intermedio acá no agrega candado y sí un toque. */
+    agregarServicioAmano();
     return;
   }
   if(mmEsServicio(s.descripcion)){ mmPrecargar(); return }
@@ -4594,19 +4586,6 @@ function invFiltrarMarca(cont,m){
   var z=document.getElementById(cont);
   if(z)z.scrollTop=0;
 }
-/* El "cargarla a mano" al pie de los resultados. Solo en el buscador
-   del jefe de taller: en la tienda y en el resto no se crea nada. */
-function invSalidaHTML(cont,cuantos){
-  if(cont!=='repRes')return '';
-  var e=document.getElementById(cont+'-q')||document.getElementById('repBusq');
-  var txt=(e&&e.value)||'';
-  if(!String(txt).trim())return '';
-  return '<div class="invSalida">'+
-    (cuantos?'<div class="hint" style="margin:0 0 6px">¿Ninguno es la pieza?</div>':'')+
-    '<button class="btn sec chico" style="width:100%" '+
-    'onclick="fiAbrir('+JSON.stringify(String(txt))+')">'+
-    '➕ Cargarla a mano</button></div>';
-}
 function invPintar(cont,familia){
   var ctx=INV_CTX[cont],z=document.getElementById(cont);
   if(!ctx||!z)return;
@@ -4667,9 +4646,7 @@ function invPintar(cont,familia){
     '<div class="invLista">'+
     (lista.length?invConSeparadores(ctx,lista)
       :'<div class="invVacio">Nada con esos filtros. Quita uno o escribe distinto.</div>')+
-    '</div>'+
-    /* la salida también cuando SÍ hubo resultados pero ninguno sirve */
-    invSalidaHTML(cont,lista.length);
+    '</div>';
   if(escribiendo){
     var q=document.getElementById(cont+'-q');
     if(q){ q.focus(); try{ q.setSelectionRange(caret,caret) }catch(e){} }
@@ -16668,7 +16645,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=271;
+var APP_VER=272;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
