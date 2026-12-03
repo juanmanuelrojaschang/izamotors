@@ -1,4 +1,4 @@
-<!--IZAV:262-->
+<!--IZAV:264-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -1524,8 +1524,8 @@ tr.sel td{background:var(--rojo-cl)}
           </div>
           <div class="atajos" id="atajosSrv"></div>
           <div class="hint" id="servAmanoNota" style="display:none;margin:6px 0 0">
-            Este servicio no está en el catálogo: se guarda como
-            <b>Otro servicio</b> y queda marcado para revisarlo después.
+            Este servicio no está en el catálogo: se guarda aparte y
+            queda marcado para revisarlo después.
           </div>
           <div id="servDato"></div>
           <div id="zonaAceite"></div>
@@ -2008,7 +2008,8 @@ tr.sel td{background:var(--rojo-cl)}
     </div>
     <div class="hint" style="margin:0 0 12px">
       Servicios y repuestos que se escribieron a mano porque no estaban en el catálogo.
-      Los parecidos van juntos, con las veces que se pidieron.
+      Los parecidos van juntos, ordenados por en cuántas órdenes
+      aparecieron: ése es el que conviene meter al catálogo.
       Cuando uno ya entró al catálogo oficial, dale de baja y deja de aparecer.
     </div>
     <div class="modo modo2" style="margin-bottom:10px">
@@ -3219,7 +3220,12 @@ var SRV_SEL=null;
    que es para el servicio que SÍ está en el catálogo pero cuya familia
    no se puede determinar. Mezclarlos ensuciaría esa familia con texto
    libre, que es justo lo que no se quiere. */
-var FAM_AMANO='Otro servicio';
+/* El rótulo NO puede parecerse a una familia del catálogo: había una
+   llamada "Otros servicios" y la de acá se llamaba "Otro servicio".
+   Dos renglones casi idénticos en el mismo combo, y nadie sabía cuál
+   era cuál. El de acá ahora dice lo que hace. */
+var FAM_AMANO='Escrito a mano';
+var FAM_AMANO_OPC='✏️ Escribir un servicio nuevo';
 function srvFamilias(){
   var f={};
   SERVICIOS.forEach(function(s){if(s.categoria)f[s.categoria]=1});
@@ -3259,7 +3265,11 @@ function srvPintarFamilias(){
   var c=$('servFam');if(!c)return;
   var act=c.value;
   c.innerHTML='<option value="">— familia de servicio —</option>'+
-    srvFamilias().map(function(f){return '<option value="'+f+'">'+f+'</option>'}).join('');
+    srvFamilias().map(function(f){
+      /* el cajón de escribir a mano se anuncia por lo que hace, no por
+         un nombre que se confunda con una familia del catálogo */
+      return '<option value="'+f+'">'+(f===FAM_AMANO?FAM_AMANO_OPC:f)+'</option>';
+    }).join('');
   if(act)c.value=act;
   else{
     var r=famRecurrente();
@@ -3932,10 +3942,12 @@ function fiAgregar(){
   pintarPresupuestoLista();
   conex(desc+' agregado · ventanilla le pondrá el código');
 }
-/* Un servicio que no está en el catálogo. No inventa código de
-   catálogo: lleva uno propio para poder agruparlos después, y la marca
-   a_mano para el reporte de los que más se repiten. */
-var SEQ_AMANO=0;
+/* Un servicio que no está en el catálogo.
+   NO lleva código. Le ponía uno inventado (AMANO-1, AMANO-2...) con un
+   contador que arrancaba de cero en cada carga de la página: veinte
+   servicios distintos terminaron compartiendo el código AMANO-1, y ese
+   código viajaba al campo de ALMACÉN, que es el que después cuadra con
+   Real Systems. La marca a_mano ya los identifica sin ensuciar nada. */
 function agregarServicioAmano(){
   var d=$('servDesc'),pe=$('servPrecio');
   var desc=((d&&d.value)||'').trim().replace(/\s+/g,' ');
@@ -3946,7 +3958,7 @@ function agregarServicioAmano(){
     return mmLlano(l.desc)===mmLlano(desc)||mmLlano(l.desc)===mmLlano(FAM_AMANO+' · '+desc);
   }).length;
   if(repe){aviso('Ese servicio ya está en el presupuesto.');return}
-  LINEAS_SERV.push({codigo:'AMANO-'+(++SEQ_AMANO),codigo2:'',
+  LINEAS_SERV.push({codigo:'',codigo2:'',
     desc:desc,precio:pr,precio_base:pr,cant:1,
     categoria:FAM_AMANO,a_mano:true});
   if(d)d.value='';
@@ -8395,13 +8407,17 @@ function amanoAgrupar(filas,conBaja){
     var k=amanoClave(l.descripcion); if(!k)return;
     var m=g[cual];
     if(!m[k])m[k]={d:l.descripcion,n:0,monto:0,ids:[],ots:[],locales:{},
-                   desde:'',hasta:'',baja:false,codigos:{}};
+                   desde:'',hasta:'',baja:false,codigos:{},enOts:{}};
     var x=m[k],c=Number(l.cantidad)||1,
         pr=Number(l.precio_caja||l.precio_taller||0),
         f=String((l.ordenes||{}).ingreso||'').slice(0,10);
     x.n+=c; x.monto+=pr*c; x.ids.push(l.id);
     if(conBaja&&l.oficializado)x.baja=true;
     var num=(l.ordenes||{}).numero||'';
+    /* en cuántas ÓRDENES distintas apareció: ése es el número que dice
+       si vale la pena meterla al catálogo. Las unidades vendidas son
+       otra cosa: 28 abrazaderas de una sola OT son UN pedido. */
+    if(num)x.enOts[num]=1;
     if(num&&x.ots.indexOf(num)<0&&x.ots.length<20)x.ots.push(num);
     x.locales[sedeNombrePorId((l.ordenes||{}).sede_id)||'—']=1;
     var cod=String(l.codigo_almacen||'').trim();
@@ -8409,8 +8425,11 @@ function amanoAgrupar(filas,conBaja){
     if(f){ if(!x.desde||f<x.desde)x.desde=f; if(f>x.hasta)x.hasta=f }
   });
   function lista(m){
-    return Object.keys(m).map(function(k){return m[k]})
-      .sort(function(a,b){return (a.baja?1:0)-(b.baja?1:0)||b.n-a.n||b.monto-a.monto});
+    return Object.keys(m).map(function(k){
+      var x=m[k]; x.ots_n=Object.keys(x.enOts).length; return x;
+    }).sort(function(a,b){
+      return (a.baja?1:0)-(b.baja?1:0)||b.ots_n-a.ots_n||b.monto-a.monto;
+    });
   }
   AM_DATOS={serv:lista(g.serv),rep:lista(g.rep)};
   amanoPintar();
@@ -8444,10 +8463,10 @@ function amanoPintar(){
       '<div class="amTop">'+
         '<span class="amDesc">'+esc(x.d)+
           (x.baja?' <span class="eti e1">dado de baja</span>':'')+'</span>'+
-        '<span class="amVeces">'+x.n+'× · '+S(Math.round(x.monto))+'</span>'+
+        '<span class="amVeces">'+x.ots_n+' OT · '+S(Math.round(x.monto))+'</span>'+
       '</div>'+
       '<div class="hint" style="margin:3px 0 0">'+
-        'promedio '+S(Math.round(x.monto/x.n))+' · '+
+        x.n+' unidad'+(x.n===1?'':'es')+' · promedio '+S(Math.round(x.monto/x.n))+' · '+
         Object.keys(x.locales).join(', ')+' · '+
         (x.desde===x.hasta?x.desde:x.desde+' al '+x.hasta)+
         (cods.length?' · cód. '+esc(cods.join(', ')):'')+
@@ -8468,7 +8487,8 @@ function amanoPintar(){
 }
 function amanoBaja(i){
   var x=AM_DATOS[AM_TAB][i]; if(!x)return;
-  confirmar('<b>'+esc(x.d)+'</b> se pidió '+x.n+' vez'+(x.n===1?'':'ces')+'.\n\n'+
+  confirmar('<b>'+esc(x.d)+'</b> apareció en '+x.ots_n+' orden'+
+    (x.ots_n===1?'':'es')+'.\n\n'+
     '¿Ya entró al catálogo oficial? Deja de aparecer en esta lista. '+
     'Las OT donde se usó no cambian.',function(){ amanoMarcar(i,true) },'Dar de baja');
 }
@@ -8517,21 +8537,25 @@ function impCreadosMO(cb){
       }).forEach(function(l){
         var k=amanoClave(l.descripcion||'');if(!k)return;
         if(!m[k])m[k]={d:l.descripcion,n:0,monto:0,ots:[],locales:{},
-                       desde:'',hasta:''};
+                       desde:'',hasta:'',enOts:{}};
         var g=m[k],pr=Number(l.precio_caja||l.precio_taller||0),
             c=Number(l.cantidad)||1,
             f=String((l.ordenes||{}).ingreso||'').slice(0,10);
         g.n+=c; g.monto+=pr*c;
-        if(g.ots.length<12&&g.ots.indexOf((l.ordenes||{}).numero)<0)
-          g.ots.push((l.ordenes||{}).numero);
+        var nm=(l.ordenes||{}).numero;
+        if(nm)g.enOts[nm]=1;
+        if(g.ots.length<12&&g.ots.indexOf(nm)<0)g.ots.push(nm);
         g.locales[sedeNombrePorId((l.ordenes||{}).sede_id)||'—']=1;
         if(f){ if(!g.desde||f<g.desde)g.desde=f; if(f>g.hasta)g.hasta=f }
       });
       cb(Object.keys(m).map(function(k){return m[k]})
-        .sort(function(a,b){return b.n-a.n||b.monto-a.monto})
+        .sort(function(a,b){
+          return Object.keys(b.enOts).length-Object.keys(a.enOts).length||b.monto-a.monto;
+        })
         .map(function(g){
           return {'DESCRIPCION':g.d,
-                  'VECES PEDIDO':g.n,
+                  'EN ORDENES':Object.keys(g.enOts).length,
+                  'UNIDADES':g.n,
                   'PRECIO PROMEDIO':Math.round((g.monto/g.n)*100)/100,
                   'FACTURADO':Math.round(g.monto*100)/100,
                   'LOCALES':Object.keys(g.locales).join(', '),
@@ -15238,8 +15262,11 @@ function ventRestaurar(i){
 function ventAgregarLibre(){
   var d=(document.getElementById('ventLibre').value||'').trim(),p=Number(document.getElementById('ventLibreP').value)||0;
   if(!d){aviso('Escribe la descripción.');return}
+  /* Nace fuera del catálogo igual que lo del taller: si no se marca,
+     el reporte de creados a mano no lo ve y la pieza nunca entra a la
+     lista de candidatas a oficializar. */
   VENT_LIN.push({id:null,tipo:'REP',desc:d,cant:1,precio:p,final:p,stock:true,cod_alm:'',incluir:true,
-    cambio:'A',orig:'',nota:'agregado en ventanilla'});
+    amano:true,cambio:'A',orig:'',nota:'agregado en ventanilla'});
   ventRender();
 }
 /* Guarda todas las líneas en la base y luego ejecuta cb */
@@ -16216,7 +16243,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=262;
+var APP_VER=264;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
