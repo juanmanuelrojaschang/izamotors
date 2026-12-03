@@ -1,4 +1,4 @@
-<!--IZAV:272-->
+<!--IZAV:274-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -3982,8 +3982,14 @@ function fiAbrir(texto){
   var d=$('fiDesc');
   /* lo que ya escribió en el buscador no se vuelve a teclear */
   if(d&&texto)d.value=String(texto);
+  /* El buscador se abre A PANTALLA COMPLETA. Quitarle solo la clase
+     'on' lo dejaba igual de tapado y con el scroll del body bloqueado:
+     el formulario se abría debajo y parecía que el botón no hacía
+     nada. Se cierra de verdad y se trae el formulario a la vista. */
+  invCerrarYa('repRes');
+  var z2=$('fiBox');
+  if(z2&&z2.scrollIntoView)try{z2.scrollIntoView({block:'center'})}catch(e){}
   if(d)d.focus();
-  var bz=$('repRes'); if(bz)bz.classList.remove('on');
 }
 function fiCerrar(){
   var z=$('fiBox'); if(!z)return;
@@ -4026,7 +4032,8 @@ function siNoExiste(tipo,desc,usar,crear){
     PAR_CAND=cand; PAR_USAR=usar; PAR_CREAR=crear; PAR_SEL=null; PAR_TIPO=tipo;
     var q=parPalabra(tipo);
     pregunta('Esto ya está en el catálogo',
-      'Escribiste <b>'+esc(desc)+'</b> y el catálogo ya tiene:'+
+      'Escribiste <b>'+esc(desc)+'</b> y el catálogo ya tiene estos '+
+        q+'s similares:'+
       '<div id="parLista" style="margin:9px 0 0"></div>'+
       '<div class="hint" id="parPista" style="margin:6px 0 0">'+
         'Toca el '+q+' que corresponde.</div>',
@@ -16645,7 +16652,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=272;
+var APP_VER=274;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
