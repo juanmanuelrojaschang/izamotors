@@ -1,4 +1,4 @@
-<!--IZAV:260-->
+<!--IZAV:261-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -6251,7 +6251,11 @@ function msgRed(msg,e,que){
 function columnaQueFalta(err){
   var t=String((err&&(err.message||err.hint))||err||'');
   var m=t.match(/could not find the '([^']+)' column/i)
-     || t.match(/column "([a-z0-9_]+)" of relation/i);
+     || t.match(/column "([a-z0-9_]+)" of relation/i)
+     /* la forma que usa Postgres al leer: column tabla.campo does not
+        exist. No estaba cubierta, y por eso un select con una columna
+        de más no se podía recuperar. */
+     || t.match(/column\s+(?:[a-z0-9_]+\.)?"?([a-z0-9_]+)"?\s+does not exist/i);
   return m?m[1]:'';
 }
 function escribirTolerante(hacer,datos,alTerminar,alFallar){
@@ -8343,18 +8347,20 @@ function amanoCargar(){
   }
   z.innerHTML='<div class="hint">Consultando la base…</div>';
   AM_ERR='';
+  /* orden_detalle no tiene fecha propia: la fecha es la de la orden,
+     que ya viene en el join, y para ordenar alcanza el id. Pedir una
+     columna de fecha que no existe tumbaba el reporte entero. */
   var cols='id,descripcion,cantidad,precio_taller,precio_caja,codigo_almacen,'+
-           'tipo,anulada,agregado_por,creado,oficializado,'+
+           'tipo,anulada,agregado_por,oficializado,'+
            'ordenes!inner(numero,sede_id,ingreso,estado_taller)';
   sb.from('orden_detalle').select(cols)
     .eq('a_mano',true)
-    .order('creado',{ascending:false}).limit(4000)
+    .order('id',{ascending:false}).limit(4000)
     .then(function(r){
       if(r.error){
-        /* sin la columna de baja igual se puede mostrar el reporte */
-        if(/oficializado/i.test(r.error.message||'')){
-          amanoCargarSinBaja();return;
-        }
+        /* si a esta base le falta alguna columna opcional, se intenta
+           con el juego mínimo antes de darse por vencido */
+        if(columnaQueFalta(r.error)){ amanoCargarSinBaja();return }
         AM_DATOS={serv:[],rep:[]};AM_ERR=r.error.message;amanoPintar();return;
       }
       amanoAgrupar(r.data||[],true);
@@ -8365,10 +8371,10 @@ function amanoCargarSinBaja(){
   AM_HAY_BAJA=false;
   sb.from('orden_detalle')
     .select('id,descripcion,cantidad,precio_taller,precio_caja,codigo_almacen,'+
-            'tipo,anulada,agregado_por,creado,'+
+            'tipo,anulada,agregado_por,'+
             'ordenes!inner(numero,sede_id,ingreso,estado_taller)')
     .eq('a_mano',true)
-    .order('creado',{ascending:false}).limit(4000)
+    .order('id',{ascending:false}).limit(4000)
     .then(function(r){
       if(r.error){AM_DATOS={serv:[],rep:[]};AM_ERR=r.error.message;amanoPintar();return}
       amanoAgrupar(r.data||[],false);
@@ -8386,7 +8392,7 @@ function amanoAgrupar(filas,conBaja){
                    desde:'',hasta:'',baja:false,codigos:{}};
     var x=m[k],c=Number(l.cantidad)||1,
         pr=Number(l.precio_caja||l.precio_taller||0),
-        f=String(l.creado||(l.ordenes||{}).ingreso||'').slice(0,10);
+        f=String((l.ordenes||{}).ingreso||'').slice(0,10);
     x.n+=c; x.monto+=pr*c; x.ids.push(l.id);
     if(conBaja&&l.oficializado)x.baja=true;
     var num=(l.ordenes||{}).numero||'';
@@ -8491,10 +8497,10 @@ function amanoMarcar(i,valor){
 function impCreadosMO(cb){
   if(HAY_AMANO!==true){cb([]);return}
   sb.from('orden_detalle')
-    .select('descripcion,cantidad,precio_taller,precio_caja,anulada,creado,oficializado,'+
+    .select('descripcion,cantidad,precio_taller,precio_caja,anulada,oficializado,'+
             'ordenes!inner(numero,ingreso,sede_id,estado_taller)')
     .eq('tipo','MO').eq('a_mano',true)
-    .order('creado',{ascending:false}).limit(3000)
+    .order('id',{ascending:false}).limit(3000)
     .then(function(r){
       if(r.error){cb([]);return}
       var m={};
@@ -8508,7 +8514,7 @@ function impCreadosMO(cb){
                        desde:'',hasta:''};
         var g=m[k],pr=Number(l.precio_caja||l.precio_taller||0),
             c=Number(l.cantidad)||1,
-            f=String(l.creado||(l.ordenes||{}).ingreso||'').slice(0,10);
+            f=String((l.ordenes||{}).ingreso||'').slice(0,10);
         g.n+=c; g.monto+=pr*c;
         if(g.ots.length<12&&g.ots.indexOf((l.ordenes||{}).numero)<0)
           g.ots.push((l.ordenes||{}).numero);
@@ -8532,10 +8538,10 @@ function impCreadas(cb){
   if(HAY_AMANO!==true){cb([]);return}
   sb.from('orden_detalle')
     .select('descripcion,marca,modelo,unidad,cantidad,precio_taller,precio_caja,'+
-            'codigo_almacen,agregado_por,creado,anulada,oficializado,'+
+            'codigo_almacen,agregado_por,anulada,oficializado,'+
             'ordenes!inner(numero,ingreso,sede_id,estado_taller)')
     .eq('tipo','REP').eq('a_mano',true)
-    .order('creado',{ascending:false}).limit(2000)
+    .order('id',{ascending:false}).limit(2000)
     .then(function(r){
       if(r.error){cb([]);return}
       cb((r.data||[]).filter(function(l){
@@ -8553,7 +8559,7 @@ function impCreadas(cb){
                 'OT':(l.ordenes||{}).numero||'',
                 'LOCAL':sedeNombrePorId((l.ordenes||{}).sede_id)||'',
                 'CREADO POR':l.agregado_por||'',
-                'FECHA':String(l.creado||(l.ordenes||{}).ingreso||'').slice(0,10)};
+                'FECHA':String((l.ordenes||{}).ingreso||'').slice(0,10)};
       }));
     },function(){ cb([]) });
 }
@@ -16177,7 +16183,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=260;
+var APP_VER=261;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
