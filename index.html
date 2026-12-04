@@ -1,4 +1,4 @@
-<!--IZAV:278-->
+<!--IZAV:279-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -9117,6 +9117,16 @@ function regFlotaGuardar(){
              :('Sin flota · quitada desde el registro de la '+OT_NUM));
   },function(){ if(m)m.textContent='No se pudo guardar.' });
 }
+/* El registro es de solo lectura: el muñeco con los daños, las fotos
+   y lo que se anotó al recibir. No hay motivo para esconderlo por
+   rol ni por etapa, y vivía dentro de bloqueCompletar(), que solo se
+   dibuja cuando la etapa ya quedó atrás: al jefe de taller le salía
+   y al administrador general no, mirando la misma orden. */
+function botonVerRegistro(sel){
+  if(!sel||sel.f!=='taller'||sel.k!=='REGISTRO')return '';
+  return '<button class="btn sec full" style="margin-top:12px" '+
+    'onclick="verRegistro()">Ver registro</button>';
+}
 function bloqueCompletar(){
   return '<button class="btn sec full" style="margin-top:12px" '+
       'onclick="verRegistro()">Ver registro</button>'+
@@ -9834,6 +9844,7 @@ function renderPanel(){
 
   if(esAccion&&puede){
     p.innerHTML=avisoCruce()+'<div id="gAccPanel"></div>'+
+      botonVerRegistro(sel)+
       (sel.f==='ot'?'<div id="snapEtapa" style="margin-top:12px"></div>':'');
     renderAcciones();
     if(sel.f==='ot')setTimeout(function(){pintarSnapshotEtapa(sel.k)},60);
@@ -9847,7 +9858,8 @@ function renderPanel(){
       '<div class="aviso info" style="margin:0"><b>Esta etapa le corresponde a '+responsableDe(sel.k)+'.</b><br>'+
       (adic?'Tú no la mueves, pero puedes seguir agregando servicios y repuestos.'
            :'Tú solo puedes consultarla desde acá.')+'</div></div>'+
-      (adic?'<div id="gAccPanel" style="margin-top:12px"></div>':'');
+      (adic?'<div id="gAccPanel" style="margin-top:12px"></div>':'')+
+      botonVerRegistro(sel);
     if(adic)renderAcciones(true);
     return;
   }
@@ -16698,7 +16710,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=278;
+var APP_VER=279;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
