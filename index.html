@@ -1,4 +1,4 @@
-<!--IZAV:277-->
+<!--IZAV:278-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -12613,10 +12613,12 @@ function detectarRecepcion(cb){
   },function(){ HAY_RECEPCION=false;cb&&cb() });
 }
 var HAY_ES_PRUEBA=null,HAY_COTIZ=null;
-/* Lo que registra Juan Manuel son pruebas, entre con el perfil que entre. */
+/* Lo que registra Juan Manuel son pruebas, entre con el perfil que
+   entre. Es por PERSONA, no por perfil: marcar a todo administrador
+   general dejaba invisibles las órdenes de Josimar, que tiene el
+   mismo perfil y recibe autos de verdad. */
 var NOMBRES_PRUEBA=['JUAN MANUEL ROJAS CHANG'];
 function esPruebaYo(){
-  if(esAdminGeneral())return true;
   var n=sinTildes((SESION&&SESION.nombre)||'').replace(/\s+/g,' ').trim();
   return NOMBRES_PRUEBA.indexOf(n)>-1;
 }
@@ -16696,7 +16698,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=277;
+var APP_VER=278;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
