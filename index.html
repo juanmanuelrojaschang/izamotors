@@ -1,4 +1,4 @@
-<!--IZAV:279-->
+<!--IZAV:280-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -11048,7 +11048,11 @@ function pintarPendientes(){
     if(ptPendEnt(o))et+='<span class="eti e2">Por entregar</span> ';
     var d=ptDias(o.ingreso), cob=ptCobro(o), ix=PTE.indexOf(o);
     var num=String(o.numero).replace(/'/g,'');
-    var ab=(PTE_ABIERTA===o.numero);
+    /* Comparar con === contra o.numero fallaba donde el número de OT
+       viene numérico: ptTocar guarda texto ("1608") y acá se comparaba
+       contra 1608, que nunca es igual. La fila no se desplegaba nunca,
+       y solo en los locales cuya numeración es numérica. */
+    var ab=(PTE_ABIERTA!==null&&String(PTE_ABIERTA)===String(o.numero));
     return '<div class="pteF'+(ptCritico(o)?' critico':'')+(ab?' abierta':'')+'">'+
       '<div onclick="ptTocar(\''+num+'\')">'+
         '<div class="pteL1"><b>'+esc(v.placa||'—')+'</b>'+
@@ -11081,7 +11085,8 @@ function pintarPendientes(){
    ventaja de tener la lista corta. */
 var PTE_ABIERTA=null;
 function ptTocar(num){
-  PTE_ABIERTA=(PTE_ABIERTA===num)?null:num;
+  num=String(num);
+  PTE_ABIERTA=(PTE_ABIERTA!==null&&String(PTE_ABIERTA)===num)?null:num;
   pintarPendientes();
 }
 /* Asignar mecánico sin entrar a la OT: en esta bandeja hay decenas de
@@ -16710,7 +16715,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=279;
+var APP_VER=280;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
