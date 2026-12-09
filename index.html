@@ -1,4 +1,4 @@
-<!--IZAV:280-->
+<!--IZAV:281-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -2018,6 +2018,7 @@ tr.sel td{background:var(--rojo-cl)}
         </div>
       </div>
     </div>
+    <div id="rkFiltroZona"></div>
     <div class="hint" id="rkSub"></div>
     <div class="modo" style="margin-top:14px;flex-wrap:wrap">
       <button id="kServ" class="on" onclick="setRanking('serv')">Servicios</button>
@@ -2078,8 +2079,15 @@ tr.sel td{background:var(--rojo-cl)}
   <div class="card">
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
       <h3 style="margin:0">Ingresados vs pagados</h3>
-      <div style="margin-left:auto;min-width:150px">
-        <select id="flujoGran" onchange="pintarFlujo()">
+      <div class="fila" style="margin-left:auto;gap:6px;align-items:center;flex:0 0 auto">
+        <button class="btn chico sec" id="flujoAtras" title="Periodos anteriores"
+                onclick="flujoMover(1)">◀</button>
+        <button class="btn chico sec" id="flujoAdel" title="Periodos siguientes"
+                onclick="flujoMover(-1)">▶</button>
+        <button class="btn chico sec" id="flujoHoy" onclick="flujoAhora()">Hoy</button>
+      </div>
+      <div style="min-width:150px">
+        <select id="flujoGran" onchange="FLUJO_OFF=0;pintarFlujo()">
           <option value="auto" selected>Automático</option>
           <option value="dia">Diario</option>
           <option value="sem">Semanal</option>
@@ -13087,10 +13095,27 @@ function flujoCuantos(g){
   if(!auto)return G.n;
   return Math.max(G.min,Math.min(G.n,flujoCaben()));
 }
+/* Cuántos periodos atrás está corrida la ventana. 0 = termina hoy.
+   El gráfico mostraba siempre los últimos 7 días y no había forma de
+   mirar la semana anterior sin cambiar a Semanal. */
+var FLUJO_OFF=0;
+function flujoMover(n){
+  var nuevo=FLUJO_OFF+n;
+  if(nuevo<0)nuevo=0;
+  /* tope: tres años atrás, que es lo que trae la consulta */
+  var G=GRANS[flujoGranularidad()],max=Math.ceil(1100/({dia:1,sem:7,mes:30,tri:91,anio:365}[flujoGranularidad()]||1));
+  if(nuevo>max)nuevo=max;
+  if(nuevo===FLUJO_OFF)return;
+  FLUJO_OFF=nuevo; FLUJO_SEL=-1;
+  pintarFlujo();
+}
+function flujoDia(d){ return d.getDate()+'/'+(d.getMonth()+1)+
+  (d.getFullYear()!==new Date().getFullYear()?'/'+String(d.getFullYear()).slice(2):'') }
+function flujoAhora(){ if(FLUJO_OFF===0)return; FLUJO_OFF=0; FLUJO_SEL=-1; pintarFlujo() }
 function flujoDatos(g){
   var G=GRANS[g],hoy=new Date(),buckets=[],cuantos=flujoCuantos(g);
   for(var i=cuantos-1;i>=0;i--){
-    var ini=G.pasos(hoy,i);
+    var ini=G.pasos(hoy,i+FLUJO_OFF);
     buckets.push({ini:ini,fin:G.sig(ini),lab:G.lab(ini),ing:0,ent:0,monto:0,pag:0});
   }
   (PROD_ORD||[]).forEach(function(o){
@@ -13108,6 +13133,10 @@ function pintarFlujo(){
   var z=document.getElementById('grafFlujo');
   if(!z)return;
   var g=flujoGranularidad(),B=flujoDatos(g),G=GRANS[g];
+  /* los botones de la ventana: ▶ y Hoy solo sirven si hay a dónde volver */
+  var ba=document.getElementById('flujoAdel'),bh=document.getElementById('flujoHoy');
+  if(ba)ba.style.opacity=FLUJO_OFF?'':'.4';
+  if(bh)bh.style.display=FLUJO_OFF?'':'none';
   var tIng=0,tEnt=0,tMonto=0,tPag=0;
   B.forEach(function(b){tIng+=b.ing;tEnt+=b.ent;tMonto+=b.monto;tPag+=b.pag});
   /* Se comparan ingresos contra COBROS, no contra entregas. El cobro
@@ -13157,8 +13186,14 @@ function pintarFlujo(){
         '</div>'+
         '<div class="ll">'+b.lab+'</div></div>';
     }).join('')+'</div></div>'+
-    '<div class="hint">'+G.t+' · últimos '+B.length+' periodos'+
-      ((document.getElementById('flujoGran')||{}).value==='auto'?' · ajustado a la pantalla':'')+
+    '<div class="hint">'+G.t+' · '+
+      (FLUJO_OFF
+        /* corrido hacia atrás: decir QUÉ se está mirando, que
+           "últimos 7 periodos" ahí es mentira */
+        ? B.length+' periodos · del '+flujoDia(B[0].ini)+' al '+
+          flujoDia(new Date(B[B.length-1].fin.getTime()-1))
+        : 'últimos '+B.length+' periodos')+
+      ((document.getElementById('flujoGran')||{}).value==='auto'&&!FLUJO_OFF?' · ajustado a la pantalla':'')+
       (muchos?' · <b>desliza de lado</b> para ver todo':'')+'</div>';
 
   if(muchos)gbAlFinal('grafFlujo');
@@ -13528,6 +13563,22 @@ function pintarSubOp(){
       'onclick="setRkSub(\''+x[0]+'\')">'+x[1]+'</button>';
   }).join('');
 }
+/* El administrador general puede mirar otro local en Productividad
+   desde siempre; en Rankings el selector no estaba puesto, así que
+   quedaba atado al local donde está parado. Es el mismo PROD_SEDE:
+   cambiarlo en una pantalla lo cambia en la otra. */
+function rkFiltro(){
+  var z=document.getElementById('rkFiltroZona');if(!z)return;
+  z.innerHTML=selectorSedeHTML(PROD_SEDE,'rkCambiaSede');
+}
+function rkCambiaSede(v){
+  PROD_SEDE=v;
+  FLUJO_OFF=0;
+  RK_MARCA='';RK_MARCA_V='';RK_FAM='';
+  cargarProdBD();
+  cargarDemanda();
+  rkFiltro();
+}
 function abrirRankings(){
   /* sin catálogo no hay familias: el ranking caería todo en "Otros" */
   if(!SERVICIOS.length)cargarCatalogoV2();
@@ -13536,6 +13587,8 @@ function abrirRankings(){
      pintado desde el HTML y mentía hasta que se tocaba algo: decía
      Año y el rango de abajo era el del mes. */
   rkSincronizar();
+  rkFiltro();
+  cargarSedesTodas(function(){ rkFiltro() });
   cargarProdBD();
   cargarDemanda();
   pintarSubOp();
@@ -16715,7 +16768,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=280;
+var APP_VER=281;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
