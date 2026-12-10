@@ -1,4 +1,4 @@
-<!--IZAV:282-->
+<!--IZAV:284-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -272,6 +272,10 @@ td{padding:11px 7px;border-bottom:1px solid var(--gris2)}
 .hojaCuenta span{background:var(--gris2);border:1px solid var(--borde);
   border-radius:20px;padding:3px 10px;font-size:11px;white-space:nowrap}
 .hojaCuenta span b{font-size:12px}
+/* la casilla del segundo mecánico, pegada al combo del primero */
+.mecDos{display:flex;align-items:center;gap:8px;margin:8px 0 0;
+  font-size:13px;cursor:pointer}
+.mecDos input{width:18px;height:18px;flex:0 0 auto;margin:0}
 /* el pie con la salida a escribir a mano, al final de la lista */
 .srvSalida{padding:9px;border-top:1px solid var(--borde);background:var(--gris)}
 .invSalida{padding:9px;border-top:1px solid var(--borde);background:var(--gris)}
@@ -1512,7 +1516,15 @@ tr.sel td{background:var(--rojo-cl)}
         <h3 id="tituloMec">Asignar mecánico e iniciar diagnóstico</h3>
         <div class="grid g2" style="gap:10px">
           <div><label>Mecánico</label><div id="gMecBox"></div>
-            <div id="gMecAviso"></div></div>
+            <div id="gMecAviso"></div>
+            <label class="mecDos" id="gMec2Chk" style="display:none">
+              <input type="checkbox" id="gMec2Si" onchange="mec2Toggle()">
+              <span>Trabajaron dos mecánicos</span></label>
+            <div id="gMec2Zona" style="display:none;margin-top:8px">
+              <label>Segundo mecánico</label><div id="gMec2Box"></div>
+              <div class="hint" style="margin:3px 0 0">Cada uno suma el auto
+                completo; el importe se reparte mitad y mitad.</div>
+            </div></div>
           <div><label>Kilometraje de ingreso</label>
             <input id="gKm" inputmode="numeric" placeholder="obligatorio · 24,000" oninput="fmtKm(this)">
             <div class="hint" id="gKmRef" style="margin:3px 0 0"></div></div>
@@ -7147,7 +7159,7 @@ function guardarOrden(){
   var sel=[];CATALOGO.forEach(function(s,i){if(SEL[i])sel.push(i)});
   DB.set({
     ot:OT_NUM,placa:ORD.placa,veh:ORD.veh,cliente:ORD.cliente,tel:ORD.tel||'',
-    estado:OT_EST,mec:MECANICO_OT||(($('gMec')&&$('gMec').value)||''),sel:sel,
+    estado:OT_EST,mec:MECANICO_OT||(($('gMec')&&$('gMec').value)||''),mec2:MECANICO2_OT||'',sel:sel,
     rec:RECEPCION_OT||'',
     estado_taller:EST_TALLER,estado_ot:EST_OT_ACT,hitos:HITOS,prelim_rev:PRELIM_REV,tiene_p2:TIENE_P2,
     lineas_serv:LINEAS_SERV,lineas_rep:LINEAS_REP,
@@ -7190,6 +7202,11 @@ function abrirOrden(ot){
   $('gInfo').innerHTML=d.info||(d.veh+' · <b class="num">'+d.placa+'</b> · '+d.cliente);
   $('tiempoFinal').innerHTML='';
   MECANICO_OT=d.mec||'';
+  MECANICO2_OT=d.mec2||'';
+  /* "Ver los de otros locales" es una salida para UNA orden, no un
+     modo: quedaba prendido toda la sesion y el combo seguia
+     ofreciendo gente de otro local en el auto siguiente. */
+  if(MECS_OTROS){ MECS_OTROS=false; MECS=[]; MECS_SEDE=null }
   RECEPCION_OT=d.rec||'';
   pintarMecanicos(d.mec||'');
   if($('gKm'))$('gKm').value=(d.km?String(d.km):'');
@@ -7287,6 +7304,11 @@ function sincronizarDesdeBase(){
       if(recN&&recN!==RECEPCION_OT){RECEPCION_OT=recN;cambio=true}
       if(d.mecanico_nombre&&!MECANICO_OT){MECANICO_OT=d.mecanico_nombre;
         mecPoner('gMec',MECANICO_OT)}
+      /* la base manda: si alla hay un segundo, aca tambien */
+      if(HAY_MEC2!==false&&d.mecanico2_nombre!==undefined){
+        var m2=d.mecanico2_nombre||'';
+        if(m2!==MECANICO2_OT){ MECANICO2_OT=m2; pintarMecanicos(MECANICO_OT||'') }
+      }
       if(d.comprobante_tipo&&$('gComprobante')&&!$('gComprobante').value){
         $('gComprobante').value=d.comprobante_tipo;
         if(d.comprobante_ruc&&$('gRuc'))$('gRuc').value=d.comprobante_ruc;
@@ -9334,7 +9356,8 @@ function recibir(){
      líneas, mecánico ni comentario de la anterior. El mecánico se
      limpia ANTES de pintar el combo, que se arma con MECANICO_OT. */
   LINEAS_SERV=[];LINEAS_REP=[];SEQ_LINEA=0;
-  MECANICO_OT='';LAVADOR_OT='';RECEPCION_OT='';
+  MECANICO_OT='';MECANICO2_OT='';LAVADOR_OT='';RECEPCION_OT='';
+  if(MECS_OTROS){ MECS_OTROS=false; MECS=[]; MECS_SEDE=null }
   ES_COTIZ=(MODO_REC==='cotiz');
   if($('sintoma'))$('sintoma').value='';
   pintarMecanicos('');
@@ -10688,6 +10711,45 @@ function mecFijar(base,val){
   c.abierta=false;
   var dl=$(base+'Lista'); if(dl)dl.classList.remove('on');
   mecX(base);
+  /* el segundo se graba al elegirlo: no hay un boton aparte que lo
+     confirme, como si lo tiene el primero al iniciar el diagnostico */
+  if(base==='gMec2')guardarMecanico2(val);
+}
+/* Guarda (o quita) el segundo mecanico de la orden. */
+var MEC2_PONIENDO=false;
+function guardarMecanico2(val){
+  if(MEC2_PONIENDO)return;
+  val=String(val||'').trim();
+  if(val&&!mecDeLista(val)){
+    aviso('Ese mecanico no esta en la lista',
+      'Elige el segundo mecanico del desplegable. '+
+      'Si es nuevo, agregalo antes en Datos maestros -> Mecanicos.');
+    return;
+  }
+  if(val)val=mecNormalizar(val);
+  /* el mismo dos veces no son dos mecanicos */
+  if(val&&mecPersona(val)===mecPersona(MECANICO_OT||'')){
+    aviso('Ese ya es el mecanico de la orden',
+      'El segundo tiene que ser otra persona.');
+    /* devolver el campo a su valor pasa otra vez por mecFijar, que
+       vuelve a llamar aca: sin este cerrojo se escribe en la base lo
+       que se acaba de rechazar */
+    MEC2_PONIENDO=true;
+    try{ mecPoner('gMec2',MECANICO2_OT||'') }finally{ MEC2_PONIENDO=false }
+    return;
+  }
+  var antes=MECANICO2_OT;
+  MECANICO2_OT=val;
+  if(sb&&OT_NUM&&HAY_MEC2!==false){
+    var pm=val?val.split(' \u00b7 '):[];
+    sb.from('ordenes')
+      .update({mecanico2_nombre:val?(pm[1]||val):null,
+               mecanico2_codigo:val?(pm[0]||null):null})
+      .eq('numero',OT_NUM).then(function(){},function(){});
+  }
+  try{ auditar(val?'ASIGNA_MECANICO2':'QUITA_MECANICO2','orden',OT_NUM,
+       val?('Segundo mecanico: '+val):('Quitado: '+antes)) }catch(e){}
+  guardarOrden();
 }
 function mecLimpiar(base){
   var c=MC[base]; if(!c)return;
@@ -10758,11 +10820,40 @@ function pintarKmIngreso(){
     ? 'Último registrado: <b class="num">'+ref.toLocaleString('es-PE')+' km</b> · corrígelo si cambió'
     : 'Primera visita de esta placa.';
 }
+/* ============================================================
+   DOS MECANICOS EN UN AUTO
+   Pasa seguido y hasta ahora solo cabia uno: el segundo quedaba sin
+   registro y sin ranking. Para la estadistica cada uno se lleva el
+   auto entero -los dos lo atendieron- y el importe se parte al medio,
+   que es lo que no se puede contar dos veces.
+   ============================================================ */
+var MECANICO2_OT='';
+function mec2Toggle(){
+  var c=$('gMec2Si'),z=$('gMec2Zona');
+  if(!c||!z)return;
+  z.style.display=c.checked?'block':'none';
+  if(c.checked){
+    var b=$('gMec2Box');
+    if(b&&!b.innerHTML)b.innerHTML=mecCampo('gMec2','MECANICO',MECANICO2_OT||'');
+    var t=$('gMec2Txt'); if(t)t.focus();
+  }else{
+    /* destildar es quitarlo: si no, queda guardado uno que ya nadie ve */
+    if(MECANICO2_OT)guardarMecanico2('');
+    MECANICO2_OT='';
+    mecPoner('gMec2','');
+  }
+}
 function pintarMecanicos(sel){
   pintarKmIngreso();
   cargarMecanicos(function(){
     var s=document.getElementById('gMecBox');
     if(s)s.innerHTML=mecCampo('gMec','MECANICO',sel||MECANICO_OT||'');
+    var chk=$('gMec2Chk');
+    if(chk)chk.style.display=(HAY_MEC2===false)?'none':'flex';
+    var c=$('gMec2Si'),z=$('gMec2Zona'),b=$('gMec2Box');
+    if(c)c.checked=!!MECANICO2_OT;
+    if(z)z.style.display=MECANICO2_OT?'block':'none';
+    if(b)b.innerHTML=MECANICO2_OT?mecCampo('gMec2','MECANICO',MECANICO2_OT):'';
     mecAviso();
     pintarLavador();
   });
@@ -11300,7 +11391,31 @@ function estadoBonito(k){
          LISTO:'Listo',ENTREGADO:'Entregado'};
   return m[k]||k||'—';
 }
-function ptAbrir(num){ if(typeof abrirOrden==='function')abrirOrden(num) }
+/* abrirOrden() solo abre lo que ESTE equipo tiene guardado: hace
+   DB.get(ot) y si no hay nada se va en silencio. Las órdenes de la
+   bandeja vienen de la base, así que un auto recibido en otra
+   computadora no abría nunca y el botón parecía muerto. Se siembra la
+   ficha local con lo que la bandeja ya trajo y después se abre;
+   sincronizarDesdeBase() completa el resto. */
+function ptAbrir(num){
+  if(typeof abrirOrden!=='function')return;
+  num=String(num);
+  var o=null;
+  (PTE||[]).forEach(function(x){ if(String(x.numero)===num)o=x });
+  if(!o){ aviso('No se encontró la orden '+num+' en la bandeja. Recarga y probá de nuevo.'); return }
+  if(!DB.get(num)){
+    var v=o.vehiculos||{}, c=o.clientes||{};
+    var veh=[v.marca,v.modelo].filter(Boolean).join(' ');
+    DB.set({ot:num,placa:v.placa||'',veh:veh,cliente:c.nombre||'',tel:'',
+      estado:o.estado_taller||'RECIBIDO',estado_taller:o.estado_taller||'RECIBIDO',
+      estado_ot:o.estado_ot||'',mec:o.mecanico_nombre||'',
+      sel:[],hitos:{},bit:{},lineas_serv:[],lineas_rep:[],minis:[],
+      total:Number(o.total_taller||0),
+      info:veh+' · <b class="num">'+esc(v.placa||'')+'</b> · '+esc(c.nombre||''),
+      creada:o.ingreso,act:Date.now()});
+  }
+  abrirOrden(num);
+}
 
 /* ---- el aviso de lo que sí se puede perder ---- */
 var AVISO_PAGADAS_VISTO=false;
@@ -12759,12 +12874,19 @@ var HAY_AMANO=null;
 /* El paso 71: la marca de "esto ya se le cobró" y la huella de la
    reapertura. Sin el paso corrido el sistema sigue andando: no se
    reabre lo cobrado y nada más. */
+var HAY_MEC2=null;
+function detectarMec2(cb){
+  if(HAY_MEC2!==null||!sb){cb&&cb();return}
+  sb.from('ordenes').select('mecanico2_nombre').limit(1).then(function(r){
+    HAY_MEC2=!r.error;cb&&cb();
+  },function(){ HAY_MEC2=false;cb&&cb() });
+}
 var HAY_REAB=null;
 function detectarReab(cb){
-  if(HAY_REAB!==null||!sb){cb&&cb();return}
+  if(HAY_REAB!==null||!sb){detectarMec2(cb);return}
   sb.from('ordenes').select('reabierta_el').limit(1).then(function(r){
-    HAY_REAB=!r.error;cb&&cb();
-  },function(){ HAY_REAB=false;cb&&cb() });
+    HAY_REAB=!r.error;detectarMec2(cb);
+  },function(){ HAY_REAB=false;detectarMec2(cb) });
 }
 function detectarAmano(cb){
   if(HAY_AMANO!==null||!sb){detectarReab(cb);return}
@@ -13003,6 +13125,7 @@ function prodFila(o){
           estado:est,
           monto:Number(o.total_taller||0),
           mec:(o.mecanico_nombre||'Sin asignar'),
+          mec2:(o.mecanico2_nombre||''),
           cli:((o.clientes||{}).nombre||'Sin cliente'),
           veh:(function(v){
             v=v||{};
@@ -13020,7 +13143,8 @@ function cargarProdBD(){
   var ini=new Date(new Date().getFullYear()-2,0,1).toISOString();
   var q=sb.from('ordenes')
     .select('id,numero,sede_id,ingreso,ot_pagada,entregado_el,estado_taller,total_taller,'+
-            'mecanico_nombre,clientes(nombre),vehiculos(marca,modelo)')
+            'mecanico_nombre,'+(HAY_MEC2?'mecanico2_nombre,':'')+
+            'clientes(nombre),vehiculos(marca,modelo)')
     .gte('ingreso',ini).limit(5000);
   var sid=prodSedeId();
   if(sid!==null)q=q.eq('sede_id',sid);
@@ -13913,9 +14037,14 @@ function pintarProd(){
   /* ---- detalle por mecánico: día, mes y año a la vez ---- */
   var dia={},mes={},anio={};
   mecPrecalentar(PROD_ORD||[]);
+  /* Con dos mecanicos el auto cuenta entero para cada uno -los dos lo
+     atendieron- pero el importe se parte: sumarlo dos veces inflaria
+     la facturacion del taller al doble. */
   function acum(m,o){
-    var k=mecPersona(o.mec);
-    m[k]=m[k]||{autos:0,fac:0}; m[k].autos++; m[k].fac+=o.monto;
+    var q=mecDeLaOrden(o),parte=o.monto/q.length;
+    q.forEach(function(k){
+      m[k]=m[k]||{autos:0,fac:0}; m[k].autos++; m[k].fac+=parte;
+    });
   }
   (PROD_ORD||[]).forEach(function(o){
     if(prodEnPeriodo(o.pag,'anio')){
@@ -13928,6 +14057,15 @@ function pintarProd(){
 }
 /* El día, el mes y el año de un mecánico salían en una tabla aparte
    que repetía los nombres. Ahora se abren tocando su fila. */
+/* Las personas que atendieron la orden, sin repetir. */
+function mecDeLaOrden(o){
+  var l=[mecPersona(o.mec)];
+  if(o.mec2){
+    var b=mecPersona(o.mec2);
+    if(b&&l.indexOf(b)<0)l.push(b);
+  }
+  return l;
+}
 var MEC_DIA={},MEC_MES={},MEC_ANIO={},MEC_ABIERTO='';
 function mecTocar(k){
   k=decodeURIComponent(k);
@@ -16860,7 +16998,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=282;
+var APP_VER=284;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
