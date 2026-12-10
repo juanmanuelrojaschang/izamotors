@@ -1,4 +1,4 @@
-<!--IZAV:281-->
+<!--IZAV:282-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -6090,7 +6090,7 @@ var AUD=[],BIT_TAB='trans',ANUL_TAB='PENDIENTE',ANUL=[],ANUL_ABIERTA=null;
    quiere auditar un puesto completo. */
 var AREAS_AUD=[
  {k:'recepcion',t:'Recepción',  a:['CREA_OT','CREA_CLIENTE','CREA_VEHICULO','EDITA_CLIENTE','EDITA_CONTACTO',
-    'CAMBIA_VEHICULO','EDITA_EN_CHECKIN','MODO_RECEPCION','ENVIA_CONSTANCIA','CLIENTE_EXISTENTE',
+    'CAMBIA_VEHICULO','EDITA_VEHICULO','EDITA_EN_CHECKIN','MODO_RECEPCION','ENVIA_CONSTANCIA','CLIENTE_EXISTENTE',
     'CREA_FLOTA','VALIDA_FLOTA']},
  {k:'taller',   t:'Taller',     a:['CAMBIA_MECANICO','ASIGNA_LAVADOR','AGREGA_ITEM','QUITA_ITEM',
     'EDITA_ORDEN','EDITA_OT','NOTA_INTERNA','AGREGA_ADICIONAL','APRUEBA_ADICIONAL','IMPRIME_PRESUPUESTO','ENVIA_DETALLE','AVANZA_SIN_CONFIRMAR',
@@ -6107,6 +6107,7 @@ var AREAS_AUD=[
 var NOMBRE_ACC={
  CREA_OT:'Orden creada',CREA_CLIENTE:'Cliente creado',CREA_VEHICULO:'Vehículo creado',
  EDITA_CLIENTE:'Cliente editado',EDITA_CONTACTO:'Contacto editado',CAMBIA_VEHICULO:'Vehículo cambiado',
+ EDITA_VEHICULO:'Vehículo editado',
  EDITA_EN_CHECKIN:'Editado en recepción',MODO_RECEPCION:'Modo de recepción',ENVIA_CONSTANCIA:'Constancia enviada',
  CLIENTE_EXISTENTE:'Cliente ya existía',CREA_FLOTA:'Flota creada',VALIDA_FLOTA:'Flota validada',
  CAMBIA_MECANICO:'Mecánico asignado',ASIGNA_LAVADOR:'Lavador asignado',AGREGA_ITEM:'Ítem agregado',
@@ -6345,11 +6346,13 @@ function bdAbrir(id){
       '<button class="btn chico sec" onclick="bdDetalle.style.display=\'none\'">Cerrar</button>'+
     '</div>'+
     '<h3 style="margin-top:22px;font-size:15px">Vehículos de este cliente</h3>'+
-    '<table><tr><th>Placa</th><th>Vehículo</th><th class="der">Km</th></tr>'+
+    '<table><tr><th>Placa</th><th>Vehículo</th><th class="der">Km</th><th></th></tr>'+
     (veh.length?veh.map(function(v){
       return '<tr><td class="num"><b>'+v.placa+'</b></td><td>'+[v.marca,v.modelo,v.anio].filter(Boolean).join(' ')+'</td>'+
-      '<td class="num der">'+(v.km_ultimo||0).toLocaleString()+'</td></tr>'}).join('')
-      :'<tr><td colspan="3" class="hint">Sin vehículos registrados</td></tr>')+'</table>'+
+      '<td class="num der">'+(v.km_ultimo||0).toLocaleString()+'</td>'+
+      '<td class="der"><button class="btn chico sec" onclick="vhEditar('+v.id+','+c.id+')">Editar</button></td></tr>'}).join('')
+      :'<tr><td colspan="4" class="hint">Sin vehículos registrados</td></tr>')+'</table>'+
+    '<div id="vhBox"></div>'+
     (c.flota_id?panelFlota(c):'')+
     '<div id="bdMsg" style="margin-top:12px"></div>';
   /* arriba, en el documento: es el primer dato que se pide */
@@ -6357,6 +6360,95 @@ function bdAbrir(id){
   var p=document.getElementById('panelCrear');
   if(p)p.scrollIntoView({block:'start'});
   setTimeout(function(){var i=document.getElementById('nvDoc');if(i)i.focus()},120);
+}
+/* ============================================================
+   EDITAR LA PLACA
+   La placa es la identidad del vehículo: de ella cuelgan todas sus
+   órdenes, su historial y su kilometraje. Hasta ahora, un tipeo al
+   recibir obligaba a BORRAR la OT y rehacerla. Se puede corregir,
+   pero con el aviso a la vista: lo que se arrastra no se deshace.
+   ============================================================ */
+var VH_EDIT=null;
+function vhEditar(vid,cid){
+  var c=BD_CLI.filter(function(x){return x.id===cid})[0]; if(!c)return;
+  var v=(c.vehiculos||[]).filter(function(x){return Number(x.id)===Number(vid)})[0]; if(!v)return;
+  VH_EDIT={v:v,cid:cid};
+  var z=$('vhBox'); if(!z)return;
+  z.innerHTML='<div class="card" style="margin:12px 0 0;border-left:4px solid var(--rojo)">'+
+    '<h3 style="font-size:15px;margin:0 0 4px">Editar '+esc(v.placa)+'</h3>'+
+    '<div class="aviso rojo" style="margin:0 0 10px">'+
+      '<b>Cuidado: la placa es la madre de los datos.</b><br>'+
+      'De ella cuelgan todas las órdenes de este vehículo, su historial y su '+
+      'kilometraje. Al cambiarla, <b>todo eso se va con la placa nueva</b>.<br>'+
+      'Corrígela solo si fue un error de tipeo al registrar. Si es OTRO auto, '+
+      'no la edites: registra el vehículo aparte.</div>'+
+    '<div class="grid g3">'+
+      '<div><label>Placa</label><input id="vhPlaca" value="'+esc(v.placa||'')+'" '+
+        'oninput="this.value=this.value.toUpperCase()"></div>'+
+      '<div><label>Marca</label><input id="vhMarca" value="'+esc(v.marca||'')+'"></div>'+
+      '<div><label>Modelo</label><input id="vhModelo" value="'+esc(v.modelo||'')+'"></div>'+
+      '<div><label>Año</label><input id="vhAnio" type="number" value="'+(v.anio||'')+'"></div>'+
+      '<div><label>Color</label><input id="vhColor" value="'+esc(v.color||'')+'"></div>'+
+    '</div>'+
+    '<div class="fila" style="margin-top:12px">'+
+      '<button class="btn chico" onclick="vhGuardar()">Guardar vehículo</button>'+
+      '<button class="btn chico sec" onclick="vhCerrar()">Cancelar</button>'+
+    '</div>'+
+    '<div id="vhMsg" style="margin-top:10px"></div></div>';
+  z.scrollIntoView({block:'center'});
+}
+function vhCerrar(){ VH_EDIT=null; var z=$('vhBox'); if(z)z.innerHTML='' }
+function vhGuardar(){
+  if(!VH_EDIT)return;
+  var v=VH_EDIT.v, msg=$('vhMsg');
+  var placa=($('vhPlaca').value||'').trim().toUpperCase();
+  if(placa.length<5){msg.innerHTML='<div class="aviso rojo" style="margin:0">La placa está incompleta.</div>';return}
+  if(placa.length>=6&&placa.indexOf('-')===-1)placa=placa.slice(0,3)+'-'+placa.slice(3);
+  var datos={placa:placa,marca:($('vhMarca').value||'').trim(),
+             modelo:($('vhModelo').value||'').trim(),
+             anio:Number($('vhAnio').value)||null,
+             color:($('vhColor').value||'').trim()};
+  var cambiaPlaca=(placa!==String(v.placa||'').toUpperCase());
+  function guardar(){
+    msg.innerHTML='<div class="hint">Guardando…</div>';
+    /* por id, NUNCA por placa: si se guardara por placa, al cambiarla
+       la consulta no encontraría ninguna fila y no avisaría de nada */
+    conRed(function(){ return sb.from('vehiculos').update(datos).eq('id',v.id).select('id') },
+     function(r){
+      if(r.error){ msgRed(msg,r.error,'guardar el vehículo'); return }
+      if(!r.data||!r.data.length){
+        msg.innerHTML='<div class="aviso rojo" style="margin:0">No cambió ninguna fila. '+
+          'Recarga y vuelve a intentar.</div>';
+        return;
+      }
+      auditar('EDITA_VEHICULO','vehiculo',placa,
+        cambiaPlaca?('Placa '+v.placa+' → '+placa):(datos.marca+' '+datos.modelo));
+      v.placa=placa;v.marca=datos.marca;v.modelo=datos.modelo;v.anio=datos.anio;v.color=datos.color;
+      msg.innerHTML='<div class="aviso ok" style="margin:0">Vehículo actualizado.</div>';
+      setTimeout(function(){ vhCerrar(); bdAbrir(VH_EDIT?VH_EDIT.cid:0) },900);
+      setTimeout(function(){ bdBuscar() },950);
+     },
+     function(e){ msgRed(msg,e,'guardar el vehículo') },msg);
+  }
+  if(!cambiaPlaca){ guardar(); return }
+  /* la placa nueva no puede ser de otro vehículo */
+  msg.innerHTML='<div class="hint">Verificando la placa…</div>';
+  conRed(function(){ return sb.from('vehiculos').select('id,clientes(nombre)')
+      .eq('placa',placa).maybeSingle() },
+   function(ya){
+    if(ya.error){ msgRed(msg,ya.error,'verificar la placa'); return }
+    if(ya.data&&Number(ya.data.id)!==Number(v.id)){
+      var de=(ya.data.clientes&&ya.data.clientes.nombre)||'otro cliente';
+      msg.innerHTML='<div class="aviso rojo" style="margin:0">La placa <b>'+esc(placa)+
+        '</b> ya está registrada a nombre de <b>'+esc(de)+'</b>. '+
+        'No se puede tener dos vehículos con la misma placa.</div>';
+      return;
+    }
+    confirmar('Cambiar la placa <b>'+esc(v.placa)+'</b> por <b>'+esc(placa)+'</b>.\n\n'+
+      'Todas las órdenes y el historial de este vehículo pasan a la placa nueva.\n\n'+
+      'Hazlo solo si fue un error de tipeo.',guardar,'Cambiar la placa');
+   },
+   function(e){ msgRed(msg,e,'verificar la placa') },msg);
 }
 function bdGuardar(id){
   var reg={
@@ -16768,7 +16860,7 @@ $('lightbox').onclick=function(){this.classList.remove('on')};
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=281;
+var APP_VER=282;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
