@@ -1,4 +1,4 @@
-<!--IZAV:288-->
+<!--IZAV:289-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -1238,14 +1238,24 @@ tr.rgTot td.sd{background:var(--gris)}
 .rgEsc{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--mudo);margin-top:9px;flex-wrap:wrap}
 .rgEsc i{display:block;width:22px;height:11px;border-radius:3px}
 .rgDet{margin-top:14px;border:1px solid var(--borde);border-radius:12px;padding:13px}
-.rgLin{display:flex;align-items:flex-end;gap:3px;margin-top:10px}
-.rgLin .d{flex:1;min-width:12px;display:flex;flex-direction:column;align-items:center;gap:3px}
+/* Antes los días se repartían el ancho y en un mes quedaban de 12px:
+   ni el número cabía. Ahora cada día tiene un ancho fijo que da para
+   leerlo y la tira se desliza de izquierda a derecha. */
+.rgLin{display:flex;align-items:flex-end;gap:7px;margin-top:10px;
+  overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:8px}
+.rgLin .d{flex:0 0 auto;width:54px;display:flex;flex-direction:column;
+  align-items:center;gap:4px}
 /* Las dos barras van LADO A LADO. Apiladas sumaban su alto, se salían
    del recuadro y tapaban el título de arriba. */
-.rgLin .par{display:flex;align-items:flex-end;gap:2px;width:100%;height:96px}
+.rgLin .par{display:flex;align-items:flex-end;gap:3px;width:100%;height:104px}
 .rgLin .b{flex:1;border-radius:3px 3px 0 0;background:var(--rojo);min-height:2px}
 .rgLin .b.prom{background:var(--gris2)}
-.rgLin .e{font-size:8.5px;color:var(--mudo);white-space:nowrap}
+.rgLin .vv{font-size:10px;font-weight:700;color:var(--tinta);white-space:nowrap;
+  font-family:'JetBrains Mono',monospace;line-height:1}
+.rgLin .vv.cero{color:var(--gris2)}
+.rgLin .e{font-size:10px;color:var(--mudo);white-space:nowrap;line-height:1}
+.rgLin .e b{color:var(--tinta);font-weight:700}
+.rgPista{font-size:11px;color:var(--mudo);margin-top:2px}
 .rgLey{display:flex;gap:14px;font-size:11.5px;color:var(--mudo);margin-top:8px;flex-wrap:wrap}
 .rgLey b{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 @media(max-width:560px){
@@ -17173,16 +17183,41 @@ function rgRango(p){
   }
   return {desde:rgIni(a,m,1), hasta:rgFin(a,m,d), t:'mes en curso'};
 }
-/* El periodo inmediatamente anterior, para la flecha de posición. */
+/* El periodo anterior, contra el que se mide la flecha de posición.
+   Un periodo EN CURSO se compara con el mismo tramo del anterior, no
+   con el anterior completo: medir 13 días de diciembre contra los 30
+   de noviembre hacía subir o bajar a cualquiera por el calendario y no
+   por cómo le fue. Los periodos cerrados sí van enteros. */
 function rgPrevio(){
   var r=rgRango(),ms=r.hasta-r.desde;
   var hasta=new Date(r.desde.getTime()-1);
-  if(RG_PERIODO==='mes'||RG_PERIODO==='mesprev'||RG_PERIODO==='mesel'){
-    var d0=r.desde;
-    return {desde:rgIni(d0.getFullYear(),d0.getMonth()-1,1),
-            hasta:rgFin(d0.getFullYear(),d0.getMonth(),0)};
+  if(RG_PERIODO==='mes'){
+    /* mes en curso: del 1 al mismo día del mes pasado, sin pasarse si
+       ese mes era más corto */
+    var d0=r.desde, h=new Date(), a=d0.getFullYear(), m=d0.getMonth()-1;
+    var ult=new Date(a,m+1,0).getDate();
+    return {desde:rgIni(a,m,1), hasta:rgFin(a,m,Math.min(h.getDate(),ult))};
+  }
+  if(RG_PERIODO==='mesprev'||RG_PERIODO==='mesel'){
+    var p0=r.desde;
+    return {desde:rgIni(p0.getFullYear(),p0.getMonth()-1,1),
+            hasta:rgFin(p0.getFullYear(),p0.getMonth(),0)};
+  }
+  if(RG_PERIODO==='sem'){
+    /* semana en curso: del lunes pasado, tantos días como lleva ésta */
+    var l=r.desde, n=Math.round((r.hasta-r.desde)/86400000);
+    var lp=rgIni(l.getFullYear(),l.getMonth(),l.getDate()-7);
+    return {desde:lp, hasta:rgFin(lp.getFullYear(),lp.getMonth(),lp.getDate()+n)};
   }
   return {desde:new Date(hasta.getTime()-ms),hasta:hasta};
+}
+/* Cómo nombrarlo, para que la flecha no sea un misterio. */
+function rgPrevioT(){
+  return RG_PERIODO==='dia'?'ayer'
+    :RG_PERIODO==='sem'?'el mismo tramo de la semana pasada'
+    :RG_PERIODO==='mes'?'el mismo tramo del mes pasado'
+    :RG_PERIODO==='semprev'?'la semana anterior'
+    :'el mes anterior';
 }
 var RG_MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto',
               'setiembre','octubre','noviembre','diciembre'];
@@ -17416,6 +17451,13 @@ function rgValorDia(b){ return b?rgCol().d(b):0 }
 function rgEtq(){ return rgCol().t }
 function rgFmt(v,c){ c=c||rgCol(); return c.money?rgS(Math.round(v)):rgN(Math.round(v)) }
 function rgF2(d){ return d.getDate()+'/'+(d.getMonth()+1) }
+/* Encima de cada barra, sin el S/ —el título ya dice de qué es— y
+   abreviado de 100 mil para arriba, que es donde dejaría de caber. */
+function rgCorto(v){
+  v=Math.round(Math.abs(v));
+  if(v>=100000)return Math.round(v/1000)+'k';
+  return v.toLocaleString('es-PE');
+}
 /* Tocar la columna activa da vuelta el orden; tocar otra la activa y
    empieza de mayor a menor, que es como se mira un ranking. */
 function rgOrdenar(k){
@@ -17475,8 +17517,9 @@ function rgPintar(){
   rgPintarKpis(lista,r);
   rgPintarRanking(lista,prev);
   rgPintarCalor(lista,r);
-  $('rgSub').textContent='Toca el título de una columna para ordenar por ella; '+
-    'toca un local para ver su día a día.';
+  $('rgSub').innerHTML='Toca el título de una columna para ordenar por ella; '+
+    'toca un local para ver su día a día. La flecha ▲▼ son <b>puestos</b> '+
+    'ganados o perdidos contra '+esc(rgPrevioT())+', no soles.';
 }
 /* Dos renglones y nada más: arriba de qué se compone la venta —los tres
    rubros son excluyentes y suman el total—, abajo cuántos autos salieron
@@ -17533,11 +17576,14 @@ function rgPintarRanking(lista,prev){
   }
 
   var filas=lista.map(function(s,i){
-    var ant=prev.indexOf(s.sede);
-    var mov=ant<0?'<span class="rgMov igual" title="sin dato del periodo anterior">·</span>'
-      :ant>i?'<span class="rgMov sube">▲'+(ant-i)+'</span>'
-      :ant<i?'<span class="rgMov baja">▼'+(i-ant)+'</span>'
-      :'<span class="rgMov igual">=</span>';
+    /* POSICIONES, no plata: cuántos puestos subió o bajó en esta misma
+       columna contra el periodo anterior. */
+    var ant=prev.indexOf(s.sede), tt=' puesto'+(Math.abs(ant-i)===1?'':'s')+
+      ' en '+rgEtq().toLowerCase()+' contra '+rgPrevioT();
+    var mov=ant<0?'<span class="rgMov igual" title="no vendió en '+esc(rgPrevioT())+'">·</span>'
+      :ant>i?'<span class="rgMov sube" title="subió '+(ant-i)+esc(tt)+'">▲'+(ant-i)+'</span>'
+      :ant<i?'<span class="rgMov baja" title="bajó '+(i-ant)+esc(tt)+'">▼'+(i-ant)+'</span>'
+      :'<span class="rgMov igual" title="mismo puesto que en '+esc(rgPrevioT())+'">=</span>';
     return '<tr class="rgF'+(RG_ABIERTA===s.sede?' on':'')+'" onclick="rgAbrirSede('+s.sede+')">'+
       '<td class="sd"><span class="rgPos'+(i===0?' p1':'')+'">'+(i+1)+'</span> '+
         esc(RG_SEDES[s.sede]||('Sede '+s.sede))+mov+'</td>'+
@@ -17583,19 +17629,22 @@ function rgPintarDetalle(){
   dias.forEach(function(d){ var k=rgClave(d);
     max=Math.max(max,rgValorDia(s.dias[k]),prom[k]||0) });
   max=max||1;
+  var DN=['D','L','M','M','J','V','S'];
   var barras=dias.map(function(d){
     var k=rgClave(d),v=rgValorDia(s.dias[k]),pm=prom[k]||0;
     return '<div class="d" title="'+rgF2(d)+' · '+rgFmt(v)+
       (esTot?'':' · promedio '+rgFmt(pm))+'">'+
+      '<div class="vv'+(v?'':' cero')+'">'+(v?rgCorto(v):'0')+'</div>'+
       '<div class="par">'+
-        '<div class="b" style="height:'+Math.round(Math.abs(v)*96/max)+'px"></div>'+
-        (esTot?'':'<div class="b prom" style="height:'+Math.round(Math.abs(pm)*96/max)+'px"></div>')+
-      '</div><div class="e">'+d.getDate()+'</div></div>';
+        '<div class="b" style="height:'+Math.round(Math.abs(v)*104/max)+'px"></div>'+
+        (esTot?'':'<div class="b prom" style="height:'+Math.round(Math.abs(pm)*104/max)+'px"></div>')+
+      '</div><div class="e">'+DN[d.getDay()]+' <b>'+d.getDate()+'</b></div></div>';
   }).join('');
   z.innerHTML='<div class="rgDet">'+
     '<b>'+esc(esTot?('Todos los locales ('+nLoc+')'):(RG_SEDES[s.sede]||''))+'</b> · '+
       esc(rgEtq().toLowerCase())+' día a día en '+esc(r.t)+
     '<div class="rgLin">'+barras+'</div>'+
+    (dias.length>6?'<div class="rgPista">Desliza de lado para ver todos los días.</div>':'')+
     '<div class="rgLey"><span><b style="background:var(--rojo)"></b>'+
       (esTot?'Toda la empresa':esc(RG_SEDES[s.sede]||''))+'</span>'+
     (esTot?'':'<span><b style="background:var(--gris2)"></b>Promedio de los '+nLoc+' locales</span>')+
@@ -17652,7 +17701,7 @@ function rgPintarCalor(lista,r){
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=288;
+var APP_VER=289;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
