@@ -1,4 +1,4 @@
-<!--IZAV:285-->
+<!--IZAV:287-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -1178,9 +1178,17 @@ tr.sel td{background:var(--rojo-cl)}
 /* ===== REPORTE GENERAL =====
    Todo con prefijo rg para no pisar los estilos del resto de la app:
    .card, .hint, .kpi, table y .modo ya existen arriba y se reusan. */
-.rgKpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:10px;margin-bottom:14px}
-.rgKpis .kpi .v{font-size:20px}
-.rgKpis .kpi .s{font-size:11.5px;color:var(--mudo);margin-top:3px}
+/* dos renglones y se acabó: lo que compone la venta arriba, el volumen abajo */
+.rgKpis{display:grid;gap:8px;margin-bottom:14px}
+.rgK4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.rgK3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.rgKpis .kpi{padding:11px 8px}
+.rgKpis .kpi .v{font-size:16px;white-space:nowrap}
+.rgKpis .kpi .l{font-size:8.5px;letter-spacing:.03em;margin-top:4px}
+.rgKpis .kpi .s{font-size:10px;color:var(--mudo);margin-top:2px}
+.rgSel{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rgLab{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.1em;
+  color:var(--mudo);margin:0 0 6px 2px;font-weight:700}
 .rgScroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 /* en el celular la tabla se apretaba y los montos se partían en tres
    líneas; con un ancho mínimo se desliza de lado y se lee entera */
@@ -1227,7 +1235,10 @@ tr.rgF.on td{background:var(--rojo-cl)}
 .rgLey{display:flex;gap:14px;font-size:11.5px;color:var(--mudo);margin-top:8px;flex-wrap:wrap}
 .rgLey b{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 @media(max-width:560px){
-  .rgKpis .kpi .v{font-size:18px}
+  .rgKpis .kpi{padding:9px 5px}
+  .rgKpis .kpi .v{font-size:12.5px}
+  .rgKpis .kpi .l{font-size:7.6px;letter-spacing:0}
+  .rgKpis .kpi .s{font-size:9px}
   .rgCalor td.c{width:26px;min-width:26px;height:27px;font-size:0}
 }
 </style>
@@ -2076,22 +2087,20 @@ tr.rgF.on td{background:var(--rojo-cl)}
       <button data-p="semprev" onclick="rgSetPeriodo('semprev')">Semana pasada</button>
       <button data-p="mesprev" onclick="rgSetPeriodo('mesprev')">Mes pasado</button>
     </div>
-    <div class="fila">
-      <div style="min-width:150px">
-        <label style="display:block;font-size:10px;text-transform:uppercase;letter-spacing:.1em;
-          color:var(--mudo);margin:0 0 6px 2px;font-weight:700">Elegir mes</label>
-        <select id="rgMes" onchange="rgElegirMes(this.value)"></select>
-      </div>
-      <div style="min-width:150px">
-        <label style="display:block;font-size:10px;text-transform:uppercase;letter-spacing:.1em;
-          color:var(--mudo);margin:0 0 6px 2px;font-weight:700">Medir por</label>
-        <select id="rgMet" onchange="rgSetMetrica(this.value)">
-          <option value="venta">Venta total</option>
-          <option value="serv">Servicios</option>
-          <option value="rep">Repuestos</option>
-          <option value="autos">Autos atendidos</option>
-        </select>
-      </div>
+    <div class="rgSel">
+      <div><label class="rgLab">Año</label>
+        <select id="rgAnio" onchange="rgElegirAM()"></select></div>
+      <div><label class="rgLab">Mes</label>
+        <select id="rgMes" onchange="rgElegirAM()"></select></div>
+    </div>
+    <div style="margin-top:9px">
+      <label class="rgLab">Medir por</label>
+      <select id="rgMet" onchange="rgSetMetrica(this.value)">
+        <option value="venta">Venta total</option>
+        <option value="serv">Servicios</option>
+        <option value="rep">Repuestos</option>
+        <option value="autos">Autos atendidos</option>
+      </select>
     </div>
     <div class="hint" id="rgRango"></div>
     <div id="rgAviso" style="margin-top:10px"></div>
@@ -3826,7 +3835,10 @@ function adicAgregar(){
     LINEAS_SERV.push({codigo:'',codigo2:'',desc:a.d,precio:a.p,cant:1,categoria:'Adicionales'});
   } else {
     if(LINEAS_REP.filter(function(l){return l.desc===a.d}).length){aviso('Ya está en el presupuesto.');return}
-    LINEAS_REP.push({codigo:'',codigo2:'',desc:a.d,precio:a.p,cant:1,marca:'',modelo:'',ubicacion:''});
+    /* la rama de repuesto tampoco se marcaba: los aditivos y lubricantes
+       del combo entraban como un repuesto cualquiera */
+    LINEAS_REP.push({codigo:'',codigo2:'',desc:a.d,precio:a.p,cant:1,marca:'',modelo:'',
+                     ubicacion:'',categoria:'Adicionales'});
   }
   auditar('AGREGA_ITEM','orden',OT_NUM,'Adicional: '+a.d+' · '+S(a.p),a.p);
   document.getElementById('adicSel').value='';
@@ -12988,10 +13000,22 @@ var HAY_AMANO=null;
    reabre lo cobrado y nada más. */
 var HAY_MEC2=null;
 function detectarMec2(cb){
-  if(HAY_MEC2!==null||!sb){cb&&cb();return}
+  if(HAY_MEC2!==null||!sb){detectarCateg(cb);return}
   sb.from('ordenes').select('mecanico2_nombre').limit(1).then(function(r){
-    HAY_MEC2=!r.error;cb&&cb();
-  },function(){ HAY_MEC2=false;cb&&cb() });
+    HAY_MEC2=!r.error;detectarCateg(cb);
+  },function(){ HAY_MEC2=false;detectarCateg(cb) });
+}
+/* El paso 75: de qué cajón del presupuesto salió la línea. Hasta ahora
+   el "3 · Servicios adicionales" se marcaba solo en el navegador y esa
+   marca nunca llegaba a la base: una vez guardada, una Cera Tec del
+   combo era idéntica a una Cera Tec codificada por ventanilla, y el
+   reporte no tenía con qué separarlas. */
+var HAY_CATEG=null;
+function detectarCateg(cb){
+  if(HAY_CATEG!==null||!sb){cb&&cb();return}
+  sb.from('orden_detalle').select('categoria').limit(1).then(function(r){
+    HAY_CATEG=!r.error;cb&&cb();
+  },function(){ HAY_CATEG=false;cb&&cb() });
 }
 var HAY_REAB=null;
 function detectarReab(cb){
@@ -14648,6 +14672,8 @@ function guardarDetalleBD(){
         /* lo escrito a mano queda marcado; nunca se desmarca desde acá,
            porque quien edita después puede no saber de dónde salió */
         if(HAY_AMANO===true&&l.a_mano)d.a_mano=true;
+        /* de qué cajón salió; como a_mano, no se desmarca desde acá */
+        if(HAY_CATEG===true&&l.categoria)d.categoria=l.categoria;
         return d;
       }
       function reparte(l,tipo){
@@ -17159,24 +17185,43 @@ function rgNombreMes(a,m){
   var x=new Date(a,m,1);
   return RG_MESES[x.getMonth()]+(x.getFullYear()!==new Date().getFullYear()?' '+x.getFullYear():'');
 }
+/* Año aparte del mes. Antes la lista eran "los últimos 14 meses" y eso
+   dejaba fuera el mes en curso —diciembre no estaba— y al cambiar de año
+   la misma palabra iba a significar dos cosas. Con año y mes separados no
+   hay nada que adivinar. RG_ANIO0 es el primer año con datos. */
+var RG_ANIO0=2026;
 function rgPintarMeses(){
-  var s=$('rgMes'); if(!s)return;
-  var h=new Date(),o='<option value="">— elegir un mes —</option>';
-  for(var i=1;i<=14;i++){
-    var x=new Date(h.getFullYear(),h.getMonth()-i,1);
-    o+='<option value="'+x.getFullYear()+'-'+x.getMonth()+'">'+rgNombreMes(x.getFullYear(),x.getMonth())+'</option>';
+  var sa=$('rgAnio'), sm=$('rgMes'); if(!sa||!sm)return;
+  var h=new Date(), aHoy=h.getFullYear();
+  var aSel=RG_MES?RG_MES.a:(Number(sa.value)||aHoy);
+  if(aSel<RG_ANIO0)aSel=RG_ANIO0; if(aSel>aHoy)aSel=aHoy;
+  var o='';
+  for(var a=aHoy;a>=RG_ANIO0;a--)o+='<option value="'+a+'"'+(a===aSel?' selected':'')+'>'+a+'</option>';
+  sa.innerHTML=o;
+  /* del año en curso solo los meses que ya empezaron */
+  var tope=(aSel===aHoy)?h.getMonth():11;
+  o='<option value="">— elegir un mes —</option>';
+  for(var m=tope;m>=0;m--){
+    var sel=(RG_MES&&RG_MES.a===aSel&&RG_MES.m===m)?' selected':'';
+    o+='<option value="'+m+'"'+sel+'>'+RG_MESES[m]+'</option>';
   }
-  s.innerHTML=o;
+  sm.innerHTML=o;
 }
-function rgElegirMes(v){
-  if(!v)return;
-  var p=v.split('-');
-  RG_MES={a:Number(p[0]),m:Number(p[1])};
+function rgElegirAM(){
+  var a=Number($('rgAnio').value)||new Date().getFullYear();
+  var v=$('rgMes').value;
+  if(v===''){ RG_MES=null; rgPintarMeses(); return }
+  RG_MES={a:a,m:Number(v)};
+  /* al cambiar de año la lista de meses se rehace: del año en curso solo
+     están los meses que ya empezaron. Si el mes elegido no existe en ese
+     año, vuelve al rótulo y no se pide nada. */
+  rgPintarMeses();
+  if($('rgMes').value===''){ RG_MES=null; return }
   RG_PERIODO='mesel'; rgMarcar(); rgCargar();
 }
 function rgSetPeriodo(p){
   RG_PERIODO=p; RG_MES=null;
-  var s=$('rgMes'); if(s)s.value='';
+  rgPintarMeses();
   rgMarcar(); rgCargar();
 }
 function rgMarcar(){
@@ -17249,7 +17294,8 @@ function rgCargarDetalle(cb){
     var trozo=ids.slice(i,i+TAN); i+=TAN;
     rgPaginar(function(){
       return sb.from('orden_detalle')
-        .select('orden_id,tipo,precio_caja,precio_taller,cantidad,anulada')
+        .select('orden_id,tipo,precio_caja,precio_taller,cantidad,anulada,cobrado,descripcion'+
+                (HAY_CATEG===true?',categoria':''))
         .in('orden_id',trozo).order('id');
     },function(filas,err){
       if(err){
@@ -17259,16 +17305,39 @@ function rgCargarDetalle(cb){
         cb&&cb(); return;
       }
       filas.forEach(function(l){
-        if(l.anulada)return;
+        /* Una línea que quedó SIN COBRAR sigue en la orden pero no es
+           venta. Sumarlas inflaba el reporte: en diciembre servicios y
+           repuestos daban 121% de la venta, con cosas como una línea de
+           S/ 10,000 que nunca se cobró. */
+        if(l.anulada||l.cobrado!==true)return;
         var pr=(l.precio_caja!==null&&l.precio_caja!==undefined)?l.precio_caja:l.precio_taller;
         var v=Number(pr||0)*Number(l.cantidad||1);
-        var d=out[l.orden_id]||(out[l.orden_id]={mo:0,rep:0});
-        if(l.tipo==='MO')d.mo+=v; else d.rep+=v;
+        var d=out[l.orden_id]||(out[l.orden_id]={mo:0,rep:0,ad:0});
+        if(rgEsAdic(l))d.ad+=v;
+        else if(l.tipo==='MO')d.mo+=v;
+        else d.rep+=v;
       });
       tanda();
     });
   }
   tanda();
+}
+
+/* ---------- qué es un adicional ----------
+   El cuadro "3 · Servicios adicionales" de la OT. Desde el paso 75 la
+   línea viaja marcada y no hay nada que adivinar. Para lo guardado
+   ANTES de ese paso no quedó marca de ninguna clase, así que se
+   reconoce por el nombre exacto de los 14 ítems del combo: es todo lo
+   que se puede rescatar, y se queda corto cuando alguien escribió lo
+   mismo con otras palabras. */
+var RG_ADIC={};
+(function(){ try{
+  ADICIONALES.forEach(function(a){ RG_ADIC[mmLlano(a.d)]=true });
+}catch(e){} })();
+function rgEsAdic(l){
+  if(l.categoria==='Adicionales')return true;
+  if(!l.descripcion)return false;
+  return RG_ADIC[mmLlano(l.descripcion)]===true;
 }
 
 /* ---------- agrupar ---------- */
@@ -17289,9 +17358,11 @@ function rgAgrupar(desde,hasta){
   var m={};
   RG_ORD.forEach(function(o){
     if(!o.pag||o.pag<desde||o.pag>hasta)return;
-    var s=m[o.sede]||(m[o.sede]={sede:o.sede,venta:0,serv:0,rep:0,autos:0,dias:{}});
-    var d=RG_DET[o.id]||{mo:0,rep:0};
-    s.venta+=o.monto; s.autos++; s.serv+=d.mo; s.rep+=d.rep;
+    var s=m[o.sede]||(m[o.sede]={sede:o.sede,venta:0,serv:0,rep:0,adic:0,autos:0,dias:{}});
+    var d=RG_DET[o.id]||{mo:0,rep:0,ad:0};
+    /* Tres cajones excluyentes: una línea del combo 3 no vuelve a contar
+       como servicio ni como repuesto. */
+    s.venta+=o.monto; s.autos++; s.serv+=d.mo; s.rep+=d.rep; s.adic+=d.ad||0;
     var k=rgClave(o.pag);
     s.dias[k]=(s.dias[k]||0)+rgValorDe(o);
   });
@@ -17358,20 +17429,32 @@ function rgPintar(){
   $('rgSub').textContent='Ordenado por '+rgEtq().toLowerCase()+
     '. Toca un local para ver su día a día.';
 }
+/* Dos renglones y nada más: arriba de qué se compone la venta —los tres
+   rubros son excluyentes y suman el total—, abajo cuántos autos salieron
+   y a cuánto. */
 function rgPintarKpis(lista,r){
-  var venta=0,autos=0,serv=0,rep=0;
-  lista.forEach(function(s){ venta+=s.venta;autos+=s.autos;serv+=s.serv;rep+=s.rep });
+  var venta=0,autos=0,serv=0,rep=0,adic=0;
+  lista.forEach(function(s){
+    venta+=s.venta;autos+=s.autos;serv+=s.serv;rep+=s.rep;adic+=s.adic });
   var dias=rgDias(r).filter(function(d){ return d<=new Date() }).length||1;
-  function k(v,l,s2){
-    return '<div class="kpi"><div class="v">'+v+'</div>'+
+  function k(v,l,s2,cls){
+    return '<div class="kpi'+(cls?' '+cls:'')+'"><div class="v">'+v+'</div>'+
       '<div class="l">'+l+'</div>'+(s2?'<div class="s">'+s2+'</div>':'')+'</div>';
   }
+  function pct(x){ return venta?Math.round(x*100/venta)+'%':'' }
+  var cargando=!RG_DET_LISTO;
   $('rgKpis').innerHTML=
-    k(rgS(venta),'Venta del periodo',lista.length+' local'+(lista.length===1?'':'es')+' con venta')+
-    k(rgN(autos),'Autos atendidos',autos?rgS(Math.round(venta/autos))+' de ticket':'')+
-    k(rgS(Math.round(venta/dias)),'Promedio por día',dias+' día'+(dias===1?'':'s'))+
-    k(RG_DET_LISTO?rgS(serv):'—','Servicios',RG_DET_LISTO&&venta?Math.round(serv*100/venta)+'% de la venta':'cargando…')+
-    k(RG_DET_LISTO?rgS(rep):'—','Repuestos',RG_DET_LISTO&&venta?Math.round(rep*100/venta)+'% de la venta':'cargando…');
+    '<div class="rgK4">'+
+      k(rgS(venta),'Venta total',lista.length+' local'+(lista.length===1?'':'es'))+
+      k(cargando?'—':rgS(serv),'Servicios',cargando?'cargando…':pct(serv))+
+      k(cargando?'—':rgS(rep),'Repuestos',cargando?'cargando…':pct(rep))+
+      k(cargando?'—':rgS(adic),'Adicionales',cargando?'cargando…':pct(adic))+
+    '</div>'+
+    '<div class="rgK3">'+
+      k(rgN(autos),'Autos','en el periodo','tinta')+
+      k(autos?rgS(Math.round(venta/autos)):'—','Ticket promedio','por auto','tinta')+
+      k(rgS(Math.round(venta/dias)),'Venta por día',dias+' día'+(dias===1?'':'s'),'tinta')+
+    '</div>';
 }
 function rgPintarRanking(lista,prev){
   var t=$('rgTabla');
@@ -17398,14 +17481,15 @@ function rgPintarRanking(lista,prev){
       '<td class="der num">'+rgN(s.autos)+'</td>'+
       '<td class="der num">'+(RG_DET_LISTO?rgS(s.serv):'—')+'</td>'+
       '<td class="der num">'+(RG_DET_LISTO?rgS(s.rep):'—')+'</td>'+
+      '<td class="der num">'+(RG_DET_LISTO?rgS(s.adic):'—')+'</td>'+
       '<td class="der num">'+(s.autos?rgS(Math.round(s.venta/s.autos)):'—')+'</td>'+
     '</tr>'+
-    (RG_ABIERTA===s.sede?'<tr><td colspan="7" style="padding:0;position:sticky;left:0">'+
+    (RG_ABIERTA===s.sede?'<tr><td colspan="8" style="padding:0;position:sticky;left:0">'+
       rgDetalleSede(s)+'</td></tr>':'');
   }).join('');
   t.innerHTML='<thead><tr><th></th><th>Local</th><th class="der">'+rgEtq()+'</th>'+
     '<th class="der">Autos</th><th class="der">Servicios</th><th class="der">Repuestos</th>'+
-    '<th class="der">Ticket</th></tr></thead><tbody>'+filas+'</tbody>';
+    '<th class="der">Adicion.</th><th class="der">Ticket</th></tr></thead><tbody>'+filas+'</tbody>';
 }
 function rgAbrirSede(id){
   RG_ABIERTA=(RG_ABIERTA===id)?null:id;
@@ -17491,7 +17575,7 @@ function rgPintarCalor(lista,r){
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=285;
+var APP_VER=287;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
