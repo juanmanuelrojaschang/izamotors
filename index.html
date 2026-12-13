@@ -1,4 +1,4 @@
-<!--IZAV:284-->
+<!--IZAV:285-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -1174,6 +1174,62 @@ tr.sel td{background:var(--rojo-cl)}
 .mini span.act{background:var(--rojo);color:#fff}
 .hint{font-size:12px;color:var(--mudo);margin-top:8px}
 .fila{display:flex;gap:10px;flex-wrap:wrap}.fila>*{flex:1}
+
+/* ===== REPORTE GENERAL =====
+   Todo con prefijo rg para no pisar los estilos del resto de la app:
+   .card, .hint, .kpi, table y .modo ya existen arriba y se reusan. */
+.rgKpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:10px;margin-bottom:14px}
+.rgKpis .kpi .v{font-size:20px}
+.rgKpis .kpi .s{font-size:11.5px;color:var(--mudo);margin-top:3px}
+.rgScroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+/* en el celular la tabla se apretaba y los montos se partían en tres
+   líneas; con un ancho mínimo se desliza de lado y se lee entera */
+#rgTabla{min-width:660px}
+#rgTabla td:nth-child(2){min-width:150px}
+tr.rgF{cursor:pointer}
+tr.rgF:hover td{background:var(--gris)}
+tr.rgF.on td{background:var(--rojo-cl)}
+.rgPos{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;
+  border-radius:8px;background:var(--gris2);font-family:'JetBrains Mono',monospace;
+  font-size:12px;font-weight:700;flex:0 0 auto}
+.rgPos.p1{background:var(--rojo);color:#fff}
+.rgMov{font-size:11px;font-weight:700;margin-left:6px}
+.rgMov.sube{color:var(--verde)}.rgMov.baja{color:var(--rojo)}.rgMov.igual{color:var(--mudo)}
+.rgBar{height:4px;border-radius:3px;background:var(--gris2);margin-top:5px;overflow:hidden}
+.rgBar i{display:block;height:100%;background:var(--rojo)}
+.rgCalorBox{overflow:auto;-webkit-overflow-scrolling:touch;max-height:70vh}
+.rgCalor{border-collapse:separate;border-spacing:0;font-size:12px;white-space:nowrap}
+.rgCalor th,.rgCalor td{border-right:1px solid var(--borde);border-bottom:1px solid var(--borde);padding:0}
+.rgCalor thead th{position:sticky;top:0;background:var(--gris2);z-index:3;
+  font-size:9.5px;padding:6px 4px;text-align:center}
+.rgCalor th.sd,.rgCalor td.sd{position:sticky;left:0;background:var(--blanco);z-index:2;
+  text-align:left;padding:6px 9px;min-width:118px;font-weight:600;font-size:12.5px}
+.rgCalor thead th.sd{z-index:4}
+.rgCalor tbody tr:nth-child(even) td.sd{background:var(--gris)}
+.rgCalor td.c{width:30px;min-width:30px;height:30px;text-align:center;
+  font-family:'JetBrains Mono',monospace;font-size:10px}
+.rgCalor td.tt{min-width:86px;text-align:right;padding:6px 9px;
+  font-family:'JetBrains Mono',monospace;font-weight:700;background:var(--blanco)}
+.rgCalor tbody tr:nth-child(even) td.tt{background:var(--gris)}
+.rgCalor tbody tr{cursor:pointer}
+.rgCalor tbody tr.on td.sd{box-shadow:inset 3px 0 0 var(--rojo)}
+.rgEsc{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--mudo);margin-top:9px;flex-wrap:wrap}
+.rgEsc i{display:block;width:22px;height:11px;border-radius:3px}
+.rgDet{margin-top:12px;border-top:1px solid var(--borde);padding-top:12px}
+.rgLin{display:flex;align-items:flex-end;gap:3px;margin-top:10px}
+.rgLin .d{flex:1;min-width:12px;display:flex;flex-direction:column;align-items:center;gap:3px}
+/* Las dos barras van LADO A LADO. Apiladas sumaban su alto, se salían
+   del recuadro y tapaban el título de arriba. */
+.rgLin .par{display:flex;align-items:flex-end;gap:2px;width:100%;height:96px}
+.rgLin .b{flex:1;border-radius:3px 3px 0 0;background:var(--rojo);min-height:2px}
+.rgLin .b.prom{background:var(--gris2)}
+.rgLin .e{font-size:8.5px;color:var(--mudo);white-space:nowrap}
+.rgLey{display:flex;gap:14px;font-size:11.5px;color:var(--mudo);margin-top:8px;flex-wrap:wrap}
+.rgLey b{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+@media(max-width:560px){
+  .rgKpis .kpi .v{font-size:18px}
+  .rgCalor td.c{width:26px;min-width:26px;height:27px;font-size:0}
+}
 </style>
 </head>
 <body>
@@ -2005,6 +2061,61 @@ tr.sel td{background:var(--rojo-cl)}
   </div>
 </section>
 
+<!-- ================= REPORTE GENERAL ================= -->
+<section class="vista" id="v-general">
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+      <h3 style="margin:0">Reporte general</h3>
+      <button class="btn sec" id="rgBtn" onclick="rgCargar()"
+        style="margin-left:auto;flex:0 0 auto;width:auto;min-height:38px;padding:0 15px;font-size:14px">Actualizar</button>
+    </div>
+    <div class="modo" id="rgPeriodos" style="margin-bottom:10px;flex-wrap:wrap">
+      <button data-p="dia" onclick="rgSetPeriodo('dia')">Hoy</button>
+      <button data-p="sem" onclick="rgSetPeriodo('sem')">Semana</button>
+      <button data-p="mes" onclick="rgSetPeriodo('mes')">Mes</button>
+      <button data-p="semprev" onclick="rgSetPeriodo('semprev')">Semana pasada</button>
+      <button data-p="mesprev" onclick="rgSetPeriodo('mesprev')">Mes pasado</button>
+    </div>
+    <div class="fila">
+      <div style="min-width:150px">
+        <label style="display:block;font-size:10px;text-transform:uppercase;letter-spacing:.1em;
+          color:var(--mudo);margin:0 0 6px 2px;font-weight:700">Elegir mes</label>
+        <select id="rgMes" onchange="rgElegirMes(this.value)"></select>
+      </div>
+      <div style="min-width:150px">
+        <label style="display:block;font-size:10px;text-transform:uppercase;letter-spacing:.1em;
+          color:var(--mudo);margin:0 0 6px 2px;font-weight:700">Medir por</label>
+        <select id="rgMet" onchange="rgSetMetrica(this.value)">
+          <option value="venta">Venta total</option>
+          <option value="serv">Servicios</option>
+          <option value="rep">Repuestos</option>
+          <option value="autos">Autos atendidos</option>
+        </select>
+      </div>
+    </div>
+    <div class="hint" id="rgRango"></div>
+    <div id="rgAviso" style="margin-top:10px"></div>
+  </div>
+
+  <div class="rgKpis" id="rgKpis"></div>
+
+  <div class="card">
+    <h3 style="margin:0 0 4px">Ranking por local</h3>
+    <div class="hint" id="rgSub" style="margin-top:0">Ordenado por venta del periodo. Toca un local para ver su día a día.</div>
+    <div class="rgScroll" style="margin-top:10px"><table id="rgTabla"></table></div>
+    <div id="rgDetSede"></div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin:0 0 4px">Tablero de calor · local × día</h3>
+    <div class="hint" style="margin-top:0">Cada fila es un local y cada columna un día. Mientras
+      más oscura la celda, más vendió ese local ese día, comparado con el mejor día del periodo.
+      Sirve para ver de un vistazo quién viene arriba y qué día se le cayó a cada uno.</div>
+    <div class="rgCalorBox" style="margin-top:10px"><table class="rgCalor" id="rgTablaCalor"></table></div>
+    <div class="rgEsc" id="rgEscala"></div>
+  </div>
+</section>
+
 <!-- ================= RANKINGS ================= -->
 <section class="vista" id="v-rankings">
   <div class="card">
@@ -2363,6 +2474,7 @@ var MODULOS={
     {v:'recepcion',t:'Pendientes del taller',tab:'pendientes'},
     {v:'asesor',t:'Asesor'},{v:'caja',t:'Caja'}]},
   reporteria:{t:'Reportería',vistas:[
+    {v:'general',t:'Reporte general'},
     {v:'rankings',t:'Rankings'},
     {v:'productividad',t:'Flujo en taller'},
     {v:'taller',t:'Estado del taller'},
@@ -2758,7 +2870,7 @@ function ir(v,atras){
 
   window.scrollTo(0,0);
   try{pintarAtras()}catch(e){}
-  if(v==='recepcion')segEntrada();if(v==='bitacora'){cargarAuditoria();if(BIT_TAB==='anul')bitTab('anul');}if(v==='usuarios'){cargarUsuarios();}if(v==='ventanilla')pintarVentanilla();if(v==='asesor')pintarAsesor();if(v==='caja')pintarCaja();if(v==='taller')abrirTaller();if(v==='tienda')abrirTienda();if(v==='productividad')abrirProductividad();if(v==='rankings')abrirRankings();if(v==='amano')abrirAmano();if(v==='hoja')abrirHoja();if(v==='cliente')clienteEntrada();if(v==='importar')impRender();
+  if(v==='recepcion')segEntrada();if(v==='bitacora'){cargarAuditoria();if(BIT_TAB==='anul')bitTab('anul');}if(v==='usuarios'){cargarUsuarios();}if(v==='ventanilla')pintarVentanilla();if(v==='asesor')pintarAsesor();if(v==='caja')pintarCaja();if(v==='taller')abrirTaller();if(v==='tienda')abrirTienda();if(v==='productividad')abrirProductividad();if(v==='rankings')abrirRankings();if(v==='general')rgAbrir();if(v==='amano')abrirAmano();if(v==='hoja')abrirHoja();if(v==='cliente')clienteEntrada();if(v==='importar')impRender();
 }
 function $(i){return document.getElementById(i)}
 function S(n){return 'S/ '+Number(n||0).toLocaleString('es-PE',{maximumFractionDigits:0})}
@@ -2774,9 +2886,9 @@ try{ sb=supabase.createClient(SB_URL,SB_KEY); }catch(e){ console.error('Supabase
 
 var ROLES={
   admin_general:{t:'Administrador General', d:'Todos los locales, configuración completa',
-                 vistas:['recepcion','taller','tienda','ventanilla','asesor','caja','productividad','rankings','bitacora','hoja','amano','usuarios','importar']},
+                 vistas:['recepcion','taller','tienda','ventanilla','asesor','caja','productividad','general','rankings','bitacora','hoja','amano','usuarios','importar']},
   admin_local:  {t:'Administrador Local',   d:'Su local completo; edita los usuarios de su local',
-                 vistas:['recepcion','taller','tienda','ventanilla','asesor','caja','productividad','rankings','bitacora','hoja','amano','usuarios']},
+                 vistas:['recepcion','taller','tienda','ventanilla','asesor','caja','productividad','general','rankings','bitacora','hoja','amano','usuarios']},
   jefe_taller:  {t:'Jefe de Taller',        d:'Recepción y piso de su local',
                  vistas:['recepcion','taller','tienda','productividad','rankings','bitacora','hoja','amano']},
   ventanilla:   {t:'Ventanilla',            d:'Valida stock, codifica y arma la OT final',
@@ -16992,13 +17104,394 @@ document.addEventListener('click',function(e){
 $('lightbox').onclick=function(){this.classList.remove('on')};
 
 /* ============================================================
+   REPORTE GENERAL
+   El ranking de venta por local, con el día a día al lado: en una
+   sola pantalla se ve quién vende más (filas ordenadas) y cómo le
+   fue cada día (columnas del tablero de calor). Evolutivo y
+   comparativo a la vez, sin abrir un gráfico por local.
+   Cuenta por FECHA DE COBRO, no de ingreso: es la plata del día.
+   Solo lee; no escribe nada en la base.
+   Todo lleva prefijo rg para no pisarse con los rankings.
+   ============================================================ */
+var RG_PERIODO='mes', RG_METRICA='venta', RG_MES=null;
+var RG_SEDES={}, RG_ORD=[], RG_DET={}, RG_ABIERTA=null;
+var RG_DET_LISTO=false, RG_CARGADO=false, RG_CARGANDO=false;
+
+function rgS(n){ return 'S/ '+Number(n||0).toLocaleString('es-PE',{maximumFractionDigits:0}) }
+function rgN(n){ return Number(n||0).toLocaleString('es-PE') }
+
+/* ---------- periodos ----------
+   Los "en curso" cortan en hoy; los cerrados van completos. Mismo
+   criterio que los rankings, para que los números cuadren. */
+function rgIni(y,m,d){ return new Date(y,m,d,0,0,0,0) }
+function rgFin(y,m,d){ return new Date(y,m,d,23,59,59,999) }
+function rgRango(p){
+  p=p||RG_PERIODO;
+  var h=new Date(),a=h.getFullYear(),m=h.getMonth(),d=h.getDate();
+  if(p==='dia')     return {desde:rgIni(a,m,d), hasta:rgFin(a,m,d), t:'hoy'};
+  if(p==='sem')     return {desde:rgIni(a,m,d-((h.getDay()+6)%7)), hasta:rgFin(a,m,d), t:'semana en curso'};
+  if(p==='mes')     return {desde:rgIni(a,m,1), hasta:rgFin(a,m,d), t:'mes en curso'};
+  if(p==='semprev'){
+    var lun=rgIni(a,m,d-((h.getDay()+6)%7)-7);
+    return {desde:lun, hasta:rgFin(lun.getFullYear(),lun.getMonth(),lun.getDate()+6), t:'semana pasada'};
+  }
+  if(p==='mesprev') return {desde:rgIni(a,m-1,1), hasta:rgFin(a,m,0), t:'mes pasado'};
+  if(p==='mesel'){
+    var ma=RG_MES?RG_MES.a:a, mm=RG_MES?RG_MES.m:m;
+    return {desde:rgIni(ma,mm,1), hasta:rgFin(ma,mm+1,0), t:rgNombreMes(ma,mm)};
+  }
+  return {desde:rgIni(a,m,1), hasta:rgFin(a,m,d), t:'mes en curso'};
+}
+/* El periodo inmediatamente anterior, para la flecha de posición. */
+function rgPrevio(){
+  var r=rgRango(),ms=r.hasta-r.desde;
+  var hasta=new Date(r.desde.getTime()-1);
+  if(RG_PERIODO==='mes'||RG_PERIODO==='mesprev'||RG_PERIODO==='mesel'){
+    var d0=r.desde;
+    return {desde:rgIni(d0.getFullYear(),d0.getMonth()-1,1),
+            hasta:rgFin(d0.getFullYear(),d0.getMonth(),0)};
+  }
+  return {desde:new Date(hasta.getTime()-ms),hasta:hasta};
+}
+var RG_MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto',
+              'setiembre','octubre','noviembre','diciembre'];
+function rgNombreMes(a,m){
+  var x=new Date(a,m,1);
+  return RG_MESES[x.getMonth()]+(x.getFullYear()!==new Date().getFullYear()?' '+x.getFullYear():'');
+}
+function rgPintarMeses(){
+  var s=$('rgMes'); if(!s)return;
+  var h=new Date(),o='<option value="">— elegir un mes —</option>';
+  for(var i=1;i<=14;i++){
+    var x=new Date(h.getFullYear(),h.getMonth()-i,1);
+    o+='<option value="'+x.getFullYear()+'-'+x.getMonth()+'">'+rgNombreMes(x.getFullYear(),x.getMonth())+'</option>';
+  }
+  s.innerHTML=o;
+}
+function rgElegirMes(v){
+  if(!v)return;
+  var p=v.split('-');
+  RG_MES={a:Number(p[0]),m:Number(p[1])};
+  RG_PERIODO='mesel'; rgMarcar(); rgCargar();
+}
+function rgSetPeriodo(p){
+  RG_PERIODO=p; RG_MES=null;
+  var s=$('rgMes'); if(s)s.value='';
+  rgMarcar(); rgCargar();
+}
+function rgMarcar(){
+  var z=$('rgPeriodos'); if(!z)return;
+  [].forEach.call(z.querySelectorAll('button'),function(b){
+    b.classList.toggle('on',b.getAttribute('data-p')===RG_PERIODO);
+  });
+}
+function rgSetMetrica(m){
+  RG_METRICA=m;
+  if((m==='serv'||m==='rep')&&!RG_DET_LISTO){ rgCargarDetalle(rgPintar); return }
+  rgPintar();
+}
+
+/* ---------- la base ----------
+   PostgREST corta en 1000 filas, así que todo se pide por páginas.
+   Sin esto el reporte mentiría por abajo justo en los meses buenos. */
+function rgPaginar(arma,cb,acum,desde){
+  acum=acum||[]; desde=desde||0;
+  var PAG=1000;
+  arma().range(desde,desde+PAG-1).then(function(r){
+    if(r.error){ cb(acum,r.error.message); return }
+    var l=r.data||[];
+    acum=acum.concat(l);
+    if(l.length<PAG||acum.length>20000){ cb(acum,''); return }
+    rgPaginar(arma,cb,acum,desde+PAG);
+  },function(e){ cb(acum,(e&&e.message)||'sin conexión') });
+}
+function rgCargarSedes(cb){
+  cargarSedesInv(function(){
+    (INV_SEDES||[]).forEach(function(s){ RG_SEDES[s.id]=s.nombre });
+    cb();
+  });
+}
+/* Una orden cuenta en el día en que SE COBRÓ, no en el que entró. */
+function rgCargarOrdenes(cb){
+  var r=rgRango(),p=rgPrevio();
+  var desde=p.desde.toISOString(), hasta=r.hasta.toISOString();
+  rgPaginar(function(){
+    var q=sb.from('ordenes')
+      .select('id,sede_id,ot_pagada,estado_ot,total_cobrado,total_taller')
+      .not('ot_pagada','is',null)
+      .gte('ot_pagada',desde).lte('ot_pagada',hasta)
+      .neq('estado_ot','ANULADA');
+    if(HAY_ES_PRUEBA)q=q.not('es_prueba','is',true);
+    if(HAY_COTIZ)q=q.not('es_cotizacion','is',true);
+    return q.order('ot_pagada');
+  },function(filas,err){
+    RG_ORD=filas.map(function(o){
+      return {id:o.id,sede:o.sede_id,
+              pag:o.ot_pagada?new Date(o.ot_pagada):null,
+              monto:Number(o.total_cobrado||o.total_taller||0)};
+    });
+    cb(err);
+  });
+}
+/* El detalle solo hace falta para separar servicios de repuestos. Se
+   trae después de pintar los totales, para que la primera pantalla no
+   espere por él. */
+function rgCargarDetalle(cb){
+  var ids=RG_ORD.map(function(o){return o.id});
+  if(!ids.length){ RG_DET={};RG_DET_LISTO=true;cb&&cb();return }
+  var av=$('rgAviso');
+  if(av)av.innerHTML='<div class="aviso info">Cargando el detalle de servicios y repuestos…</div>';
+  var out={},i=0,TAN=180;
+  function tanda(){
+    if(i>=ids.length){
+      RG_DET=out;RG_DET_LISTO=true;if(av)av.innerHTML='';cb&&cb();return;
+    }
+    var trozo=ids.slice(i,i+TAN); i+=TAN;
+    rgPaginar(function(){
+      return sb.from('orden_detalle')
+        .select('orden_id,tipo,precio_caja,precio_taller,cantidad,anulada')
+        .in('orden_id',trozo).order('id');
+    },function(filas,err){
+      if(err){
+        RG_DET=out;RG_DET_LISTO=true;
+        if(av)av.innerHTML='<div class="aviso rojo">No se pudo leer el detalle: '+esc(err)+
+          '. El ranking por servicios y repuestos queda incompleto.</div>';
+        cb&&cb(); return;
+      }
+      filas.forEach(function(l){
+        if(l.anulada)return;
+        var pr=(l.precio_caja!==null&&l.precio_caja!==undefined)?l.precio_caja:l.precio_taller;
+        var v=Number(pr||0)*Number(l.cantidad||1);
+        var d=out[l.orden_id]||(out[l.orden_id]={mo:0,rep:0});
+        if(l.tipo==='MO')d.mo+=v; else d.rep+=v;
+      });
+      tanda();
+    });
+  }
+  tanda();
+}
+
+/* ---------- agrupar ---------- */
+function rgClave(d){ return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate() }
+function rgDias(r){
+  var l=[],x=new Date(r.desde.getTime());
+  while(x<=r.hasta&&l.length<40){ l.push(new Date(x)); x.setDate(x.getDate()+1) }
+  return l;
+}
+function rgValorDe(o){
+  if(RG_METRICA==='autos')return 1;
+  if(RG_METRICA==='venta')return o.monto;
+  var d=RG_DET[o.id];
+  if(!d)return 0;
+  return RG_METRICA==='serv'?d.mo:d.rep;
+}
+function rgAgrupar(desde,hasta){
+  var m={};
+  RG_ORD.forEach(function(o){
+    if(!o.pag||o.pag<desde||o.pag>hasta)return;
+    var s=m[o.sede]||(m[o.sede]={sede:o.sede,venta:0,serv:0,rep:0,autos:0,dias:{}});
+    var d=RG_DET[o.id]||{mo:0,rep:0};
+    s.venta+=o.monto; s.autos++; s.serv+=d.mo; s.rep+=d.rep;
+    var k=rgClave(o.pag);
+    s.dias[k]=(s.dias[k]||0)+rgValorDe(o);
+  });
+  return m;
+}
+function rgValor(s){
+  return RG_METRICA==='venta'?s.venta:RG_METRICA==='serv'?s.serv
+        :RG_METRICA==='rep'?s.rep:s.autos;
+}
+function rgEtq(){
+  return RG_METRICA==='venta'?'Venta total':RG_METRICA==='serv'?'Servicios'
+        :RG_METRICA==='rep'?'Repuestos':'Autos atendidos';
+}
+function rgFmt(v){ return RG_METRICA==='autos'?rgN(v):rgS(v) }
+function rgF2(d){ return d.getDate()+'/'+(d.getMonth()+1) }
+
+/* ---------- pintar ---------- */
+function rgAbrir(){
+  rgPintarMeses(); rgMarcar();
+  var s=$('rgMet'); if(s)s.value=RG_METRICA;
+  if(RG_CARGADO){ rgPintar(); return }
+  rgCargar();
+}
+function rgCargar(){
+  if(!sb){
+    $('rgKpis').innerHTML='<div class="aviso rojo">Sin conexión con la base.</div>';
+    return;
+  }
+  if(RG_CARGANDO)return;
+  RG_CARGANDO=true;
+  var b=$('rgBtn'); if(b)b.textContent='Cargando…';
+  RG_DET_LISTO=false; RG_DET={}; RG_ABIERTA=null;
+  detectarEsPrueba(function(){
+    rgCargarSedes(function(){
+      rgCargarOrdenes(function(err){
+        RG_CARGANDO=false; RG_CARGADO=true;
+        if(b)b.textContent='Actualizar';
+        if(err){
+          $('rgKpis').innerHTML='<div class="aviso rojo">No se pudo leer: '+esc(err)+'</div>';
+          return;
+        }
+        rgPintar();
+        /* el detalle llega después, sin trabar la primera pantalla */
+        rgCargarDetalle(function(){ rgPintar() });
+      });
+    });
+  });
+}
+function rgPintar(){
+  if(!$('rgTabla'))return;
+  var r=rgRango(),p=rgPrevio();
+  var hoy=rgAgrupar(r.desde,r.hasta), antes=rgAgrupar(p.desde,p.hasta);
+  var lista=Object.keys(hoy).map(function(k){return hoy[k]});
+  lista.sort(function(a,b){ return rgValor(b)-rgValor(a) });
+  var prev=Object.keys(antes).map(function(k){return antes[k]})
+    .sort(function(a,b){ return rgValor(b)-rgValor(a) })
+    .map(function(s){return s.sede});
+
+  $('rgRango').innerHTML='<b>'+esc(r.t)+'</b> · del '+rgF2(r.desde)+' al '+rgF2(r.hasta)+
+    ' · se cuenta por fecha de cobro';
+  rgPintarKpis(lista,r);
+  rgPintarRanking(lista,prev);
+  rgPintarCalor(lista,r);
+  $('rgSub').textContent='Ordenado por '+rgEtq().toLowerCase()+
+    '. Toca un local para ver su día a día.';
+}
+function rgPintarKpis(lista,r){
+  var venta=0,autos=0,serv=0,rep=0;
+  lista.forEach(function(s){ venta+=s.venta;autos+=s.autos;serv+=s.serv;rep+=s.rep });
+  var dias=rgDias(r).filter(function(d){ return d<=new Date() }).length||1;
+  function k(v,l,s2){
+    return '<div class="kpi"><div class="v">'+v+'</div>'+
+      '<div class="l">'+l+'</div>'+(s2?'<div class="s">'+s2+'</div>':'')+'</div>';
+  }
+  $('rgKpis').innerHTML=
+    k(rgS(venta),'Venta del periodo',lista.length+' local'+(lista.length===1?'':'es')+' con venta')+
+    k(rgN(autos),'Autos atendidos',autos?rgS(Math.round(venta/autos))+' de ticket':'')+
+    k(rgS(Math.round(venta/dias)),'Promedio por día',dias+' día'+(dias===1?'':'s'))+
+    k(RG_DET_LISTO?rgS(serv):'—','Servicios',RG_DET_LISTO&&venta?Math.round(serv*100/venta)+'% de la venta':'cargando…')+
+    k(RG_DET_LISTO?rgS(rep):'—','Repuestos',RG_DET_LISTO&&venta?Math.round(rep*100/venta)+'% de la venta':'cargando…');
+}
+function rgPintarRanking(lista,prev){
+  var t=$('rgTabla');
+  if(!lista.length){
+    t.innerHTML='';
+    $('rgDetSede').innerHTML='<div class="vacio">Sin ventas en este periodo.</div>';
+    return;
+  }
+  $('rgDetSede').innerHTML='';
+  var top=rgValor(lista[0])||1;
+  var tot=lista.reduce(function(a,s){return a+rgValor(s)},0)||1;
+  var filas=lista.map(function(s,i){
+    var v=rgValor(s), ant=prev.indexOf(s.sede);
+    var mov=ant<0?'<span class="rgMov igual" title="sin dato del periodo anterior">·</span>'
+      :ant>i?'<span class="rgMov sube">▲'+(ant-i)+'</span>'
+      :ant<i?'<span class="rgMov baja">▼'+(i-ant)+'</span>'
+      :'<span class="rgMov igual">=</span>';
+    return '<tr class="rgF'+(RG_ABIERTA===s.sede?' on':'')+'" onclick="rgAbrirSede('+s.sede+')">'+
+      '<td style="width:34px"><span class="rgPos'+(i===0?' p1':'')+'">'+(i+1)+'</span></td>'+
+      '<td><b>'+esc(RG_SEDES[s.sede]||('Sede '+s.sede))+'</b>'+mov+
+        '<div class="rgBar"><i style="width:'+Math.max(2,Math.round(v*100/top))+'%"></i></div></td>'+
+      '<td class="der num"><b>'+rgFmt(v)+'</b><div class="hint" style="margin-top:2px">'+
+        Math.round(v*100/tot)+'% del total</div></td>'+
+      '<td class="der num">'+rgN(s.autos)+'</td>'+
+      '<td class="der num">'+(RG_DET_LISTO?rgS(s.serv):'—')+'</td>'+
+      '<td class="der num">'+(RG_DET_LISTO?rgS(s.rep):'—')+'</td>'+
+      '<td class="der num">'+(s.autos?rgS(Math.round(s.venta/s.autos)):'—')+'</td>'+
+    '</tr>'+
+    (RG_ABIERTA===s.sede?'<tr><td colspan="7" style="padding:0;position:sticky;left:0">'+
+      rgDetalleSede(s)+'</td></tr>':'');
+  }).join('');
+  t.innerHTML='<thead><tr><th></th><th>Local</th><th class="der">'+rgEtq()+'</th>'+
+    '<th class="der">Autos</th><th class="der">Servicios</th><th class="der">Repuestos</th>'+
+    '<th class="der">Ticket</th></tr></thead><tbody>'+filas+'</tbody>';
+}
+function rgAbrirSede(id){
+  RG_ABIERTA=(RG_ABIERTA===id)?null:id;
+  rgPintar();
+}
+/* El día a día de un local contra el promedio de todos: así se ve si
+   un mal día fue suyo o fue de toda la empresa. */
+function rgDetalleSede(s){
+  var r=rgRango(),dias=rgDias(r);
+  var todos=rgAgrupar(r.desde,r.hasta),n=Object.keys(todos).length||1;
+  var prom={};
+  dias.forEach(function(d){
+    var k=rgClave(d),t=0;
+    Object.keys(todos).forEach(function(x){ t+=todos[x].dias[k]||0 });
+    prom[k]=t/n;
+  });
+  var max=0;
+  dias.forEach(function(d){ var k=rgClave(d);
+    max=Math.max(max,s.dias[k]||0,prom[k]||0) });
+  max=max||1;
+  var barras=dias.map(function(d){
+    var k=rgClave(d),v=s.dias[k]||0,pm=prom[k]||0;
+    return '<div class="d" title="'+rgF2(d)+' · este local '+rgFmt(v)+
+      ' · promedio '+rgFmt(Math.round(pm))+'">'+
+      '<div class="par">'+
+        '<div class="b" style="height:'+Math.round(v*96/max)+'px"></div>'+
+        '<div class="b prom" style="height:'+Math.round(pm*96/max)+'px"></div>'+
+      '</div><div class="e">'+d.getDate()+'</div></div>';
+  }).join('');
+  return '<div class="rgDet" style="padding:12px 10px 4px">'+
+    '<b>'+esc(RG_SEDES[s.sede]||'')+'</b> · día a día en '+esc(r.t)+
+    '<div class="rgLin">'+barras+'</div>'+
+    '<div class="rgLey"><span><b style="background:var(--rojo)"></b>Este local</span>'+
+    '<span><b style="background:var(--gris2)"></b>Promedio de los '+Object.keys(todos).length+' locales</span></div>'+
+    '</div>';
+}
+
+/* ---------- el tablero de calor ----------
+   Local contra día. Es la respuesta a "evolutivo pero comparativo":
+   una sola imagen donde se lee quién vende más (filas ordenadas) y
+   cómo le fue cada día (columnas). */
+function rgTono(f){
+  if(f<=0)return '#FFFFFF';
+  var a=0.10+0.90*Math.pow(f,0.65);
+  return 'rgba(214,33,43,'+a.toFixed(3)+')';
+}
+function rgPintarCalor(lista,r){
+  var t=$('rgTablaCalor');
+  if(!lista.length){ t.innerHTML=''; $('rgEscala').innerHTML=''; return }
+  var dias=rgDias(r),max=0;
+  lista.forEach(function(s){ dias.forEach(function(d){
+    max=Math.max(max,s.dias[rgClave(d)]||0) }) });
+  max=max||1;
+  var th='<th class="sd">Local</th>'+dias.map(function(d){
+    var dn=['D','L','M','M','J','V','S'][d.getDay()];
+    return '<th>'+dn+'<br>'+d.getDate()+'</th>';
+  }).join('')+'<th class="tt" style="text-align:right">'+rgEtq()+'</th>';
+  var filas=lista.map(function(s){
+    var cel=dias.map(function(d){
+      var v=s.dias[rgClave(d)]||0;
+      var txt=v?(RG_METRICA==='autos'?v:Math.round(v/1000)+'k'):'';
+      return '<td class="c" style="background:'+rgTono(v/max)+';color:'+
+        ((v/max)>0.55?'#fff':'var(--mudo)')+'" title="'+rgF2(d)+' · '+
+        esc(RG_SEDES[s.sede]||'')+' · '+rgFmt(v)+'">'+txt+'</td>';
+    }).join('');
+    return '<tr'+(RG_ABIERTA===s.sede?' class="on"':'')+
+      ' onclick="rgAbrirSede('+s.sede+')">'+
+      '<td class="sd">'+esc(RG_SEDES[s.sede]||('Sede '+s.sede))+'</td>'+
+      cel+'<td class="tt">'+rgFmt(rgValor(s))+'</td></tr>';
+  }).join('');
+  t.innerHTML='<thead><tr>'+th+'</tr></thead><tbody>'+filas+'</tbody>';
+  $('rgEscala').innerHTML='Menos <i style="background:'+rgTono(0.05)+'"></i>'+
+    '<i style="background:'+rgTono(0.35)+'"></i>'+
+    '<i style="background:'+rgTono(0.65)+'"></i>'+
+    '<i style="background:'+rgTono(1)+'"></i> Más · el más alto del periodo es '+
+    rgFmt(max)+' en un día';
+}
+
+/* ============================================================
    ACTUALIZACIÓN AUTOMÁTICA
    El link es siempre el mismo. Al abrir, la app mira los
    primeros bytes del archivo publicado: si allí hay una versión
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=284;
+var APP_VER=285;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
