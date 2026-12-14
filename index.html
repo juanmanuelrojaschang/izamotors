@@ -1,4 +1,4 @@
-<!--IZAV:291-->
+<!--IZAV:292-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -1202,6 +1202,20 @@ tr.sel td{background:var(--rojo-cl)}
 /* el nombre a la izquierda; los números al centro de su columna */
 #rgTabla td.der,#rgTabla th.der{min-width:104px;text-align:center}
 #rgTabla td.act .rgBar{margin-left:auto;margin-right:auto;max-width:92px}
+#fhTabla{min-width:760px;border-collapse:separate;border-spacing:0}
+#fhTabla th,#fhTabla td{border-bottom:1px solid var(--gris2)}
+#fhTabla th.sd,#fhTabla td.sd{position:sticky;left:0;z-index:2;background:var(--blanco);
+  min-width:186px;text-align:left;box-shadow:1px 0 0 var(--gris2);white-space:nowrap}
+#fhTabla thead th.sd{z-index:3}
+#fhTabla td.der,#fhTabla th.der{min-width:112px;text-align:center}
+#fhTabla th.orden{cursor:pointer;white-space:nowrap;-webkit-user-select:none;user-select:none}
+#fhTabla th.orden.act{color:var(--rojo)}
+/* el mejor mes en ámbar, y el mes en curso a medio llenar: la parte
+   maciza es lo cobrado y la clara lo que falta para el proyectado */
+.fhLin .b.top{background:var(--ambar)}
+.fhLin .b.proy{background:var(--gris2);position:relative;overflow:hidden}
+.fhLin .b.proy i{display:block;position:absolute;left:0;right:0;bottom:0;background:var(--rojo)}
+.fhLin .d.fhHoy{border-left:2px dashed var(--borde);padding-left:7px}
 #rgTabla td.act{background:var(--gris)}
 #rgTabla th.orden{cursor:pointer;white-space:nowrap;-webkit-user-select:none;user-select:none}
 #rgTabla th.orden:hover{color:var(--tinta)}
@@ -2145,6 +2159,32 @@ tr.rgTot td.sd{background:var(--gris)}
   </div>
 </section>
 
+<!-- ================= FACTURACIÓN HISTÓRICA ================= -->
+<section class="vista" id="v-historica">
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+      <h3 style="margin:0">Facturación histórica</h3>
+      <button class="btn sec" id="fhBtn" onclick="fhCargar()"
+        style="margin-left:auto;flex:0 0 auto;width:auto;min-height:38px;padding:0 15px;font-size:14px">Actualizar</button>
+    </div>
+    <div class="hint" style="margin-top:0">A qué porcentaje de su capacidad está cada taller.
+      El histórico sale de la contabilidad: solo venta al público, servicios más repuestos,
+      <b>sin venta mayorista ni venta de autos</b>, que el ERP no registra.</div>
+    <div class="hint" id="fhRango"></div>
+    <div class="hint" id="fhPiloto"></div>
+    <div id="fhAviso" style="margin-top:10px"></div>
+  </div>
+
+  <div class="rgKpis" id="fhKpis"></div>
+
+  <div class="card">
+    <h3 style="margin:0 0 4px">Mes en curso contra su historia</h3>
+    <div class="hint" id="fhSub" style="margin-top:0"></div>
+    <div class="rgScroll" style="margin-top:10px"><table id="fhTabla"></table></div>
+    <div id="fhDet"></div>
+  </div>
+</section>
+
 <!-- ================= RANKINGS ================= -->
 <section class="vista" id="v-rankings">
   <div class="card">
@@ -2504,6 +2544,7 @@ var MODULOS={
     {v:'asesor',t:'Asesor'},{v:'caja',t:'Caja'}]},
   reporteria:{t:'Reportería',vistas:[
     {v:'general',t:'Reporte general'},
+    {v:'historica',t:'Facturación histórica'},
     {v:'rankings',t:'Rankings'},
     {v:'productividad',t:'Flujo en taller'},
     {v:'taller',t:'Estado del taller'},
@@ -2899,7 +2940,7 @@ function ir(v,atras){
 
   window.scrollTo(0,0);
   try{pintarAtras()}catch(e){}
-  if(v==='recepcion')segEntrada();if(v==='bitacora'){cargarAuditoria();if(BIT_TAB==='anul')bitTab('anul');}if(v==='usuarios'){cargarUsuarios();}if(v==='ventanilla')pintarVentanilla();if(v==='asesor')pintarAsesor();if(v==='caja')pintarCaja();if(v==='taller')abrirTaller();if(v==='tienda')abrirTienda();if(v==='productividad')abrirProductividad();if(v==='rankings')abrirRankings();if(v==='general')rgAbrir();if(v==='amano')abrirAmano();if(v==='hoja')abrirHoja();if(v==='cliente')clienteEntrada();if(v==='importar')impRender();
+  if(v==='recepcion')segEntrada();if(v==='bitacora'){cargarAuditoria();if(BIT_TAB==='anul')bitTab('anul');}if(v==='usuarios'){cargarUsuarios();}if(v==='ventanilla')pintarVentanilla();if(v==='asesor')pintarAsesor();if(v==='caja')pintarCaja();if(v==='taller')abrirTaller();if(v==='tienda')abrirTienda();if(v==='productividad')abrirProductividad();if(v==='rankings')abrirRankings();if(v==='general')rgAbrir();if(v==='historica')fhAbrir();if(v==='amano')abrirAmano();if(v==='hoja')abrirHoja();if(v==='cliente')clienteEntrada();if(v==='importar')impRender();
 }
 function $(i){return document.getElementById(i)}
 function S(n){return 'S/ '+Number(n||0).toLocaleString('es-PE',{maximumFractionDigits:0})}
@@ -2915,9 +2956,9 @@ try{ sb=supabase.createClient(SB_URL,SB_KEY); }catch(e){ console.error('Supabase
 
 var ROLES={
   admin_general:{t:'Administrador General', d:'Todos los locales, configuración completa',
-                 vistas:['recepcion','taller','tienda','ventanilla','asesor','caja','productividad','general','rankings','bitacora','hoja','amano','usuarios','importar']},
+                 vistas:['recepcion','taller','tienda','ventanilla','asesor','caja','productividad','general','historica','rankings','bitacora','hoja','amano','usuarios','importar']},
   admin_local:  {t:'Administrador Local',   d:'Su local completo; edita los usuarios de su local',
-                 vistas:['recepcion','taller','tienda','ventanilla','asesor','caja','productividad','general','rankings','bitacora','hoja','amano','usuarios']},
+                 vistas:['recepcion','taller','tienda','ventanilla','asesor','caja','productividad','general','historica','rankings','bitacora','hoja','amano','usuarios']},
   jefe_taller:  {t:'Jefe de Taller',        d:'Recepción y piso de su local',
                  vistas:['recepcion','taller','tienda','productividad','rankings','bitacora','hoja','amano']},
   ventanilla:   {t:'Ventanilla',            d:'Valida stock, codifica y arma la OT final',
@@ -17721,13 +17762,321 @@ function rgPintarCalor(lista,r){
 }
 
 /* ============================================================
+   FACTURACIÓN HISTÓRICA
+   Cuánto facturaba cada taller antes del ERP y cuánto lleva este mes,
+   para saber a qué porcentaje de su capacidad está trabajando.
+
+   El histórico viene de la contabilidad (tabla facturacion_historica,
+   paso 76): SOLO venta al público, servicios más repuestos. Queda
+   fuera la venta por mayor y la venta de autos, porque el ERP no las
+   registra y meterlas haría ver a todos los talleres al 10%.
+   Desde 2017, que es cuando la contabilidad empezó a separar el
+   mayorista: antes venía mezclado y no se puede comparar.
+   ============================================================ */
+var FH_SEDES={}, FH_HIST={}, FH_ORD=[], FH_PESO=null;
+var FH_ABIERTA='TOT', FH_CARGADO=false, FH_CARGANDO=false, FH_METRICA='pprom', FH_DESC=true;
+
+function fhS(n){ return 'S/ '+Number(n||0).toLocaleString('es-PE',{maximumFractionDigits:0}) }
+function fhPct(n){ return (n===null||!isFinite(n))?'—':Math.round(n*100)+'%' }
+var FH_MESES=['ene','feb','mar','abr','may','jun','jul','ago','set','oct','nov','dic'];
+function fhMesT(a,m){ return FH_MESES[m-1]+' '+a }
+
+/* ---------- la base ---------- */
+function fhCargarHist(cb){
+  rgPaginar(function(){
+    return sb.from('facturacion_historica')
+      .select('sede_id,anio,mes,servicios,mercaderia').order('anio');
+  },function(filas,err){
+    FH_HIST={};
+    filas.forEach(function(f){
+      var t=Number(f.servicios||0)+Number(f.mercaderia||0);
+      if(t<=0)return;
+      (FH_HIST[f.sede_id]||(FH_HIST[f.sede_id]=[])).push({a:f.anio,m:f.mes,t:t});
+    });
+    Object.keys(FH_HIST).forEach(function(k){
+      FH_HIST[k].sort(function(x,y){ return (x.a-y.a)||(x.m-y.m) });
+    });
+    cb(err);
+  });
+}
+/* 90 días hacia atrás: el mes en curso sale de acá, y de los mismos
+   datos sale el peso de cada día de la semana para proyectar. */
+function fhCargarOrd(cb){
+  var h=new Date(), desde=new Date(h.getFullYear(),h.getMonth(),h.getDate()-90,0,0,0,0);
+  rgPaginar(function(){
+    var q=sb.from('ordenes').select('sede_id,ot_pagada,total_cobrado,total_taller')
+      .not('ot_pagada','is',null).gte('ot_pagada',desde.toISOString())
+      .neq('estado_ot','ANULADA');
+    if(HAY_ES_PRUEBA)q=q.not('es_prueba','is',true);
+    if(HAY_COTIZ)q=q.not('es_cotizacion','is',true);
+    return q.order('ot_pagada');
+  },function(filas,err){
+    FH_ORD=filas.map(function(o){
+      return {sede:o.sede_id,pag:new Date(o.ot_pagada),
+              monto:Number(o.total_cobrado||o.total_taller||0)};
+    });
+    cb(err);
+  });
+}
+
+/* ---------- proyección ----------
+   No se proyecta por días de calendario: el sábado factura el triple
+   que el lunes y el domingo casi nada, así que un mes que termina en
+   fin de semana saldría corto. Se usa el peso real de cada día de la
+   semana, medido con los últimos 90 días del propio taller. */
+function fhPesos(){
+  if(FH_PESO)return FH_PESO;
+  var suma=[0,0,0,0,0,0,0], veces=[0,0,0,0,0,0,0], vistos={};
+  FH_ORD.forEach(function(o){
+    var d=o.pag.getDay(); suma[d]+=o.monto;
+    var k=rgClave(o.pag); if(!vistos[k]){ vistos[k]=true; veces[d]++ }
+  });
+  var p=[],tot=0;
+  for(var i=0;i<7;i++){ var v=veces[i]?suma[i]/veces[i]:0; p.push(v); tot+=v }
+  /* sin datos suficientes, todos los días pesan igual */
+  if(tot<=0)p=[1,1,1,1,1,1,1];
+  FH_PESO=p; return p;
+}
+function fhProyectar(real){
+  var p=fhPesos(), h=new Date(), a=h.getFullYear(), m=h.getMonth();
+  var ult=new Date(a,m+1,0).getDate(), hoy=h.getDate(), ido=0, todo=0;
+  for(var d=1;d<=ult;d++){
+    var w=p[new Date(a,m,d).getDay()];
+    todo+=w; if(d<=hoy)ido+=w;
+  }
+  if(ido<=0)return real;
+  return real*todo/ido;
+}
+
+/* ---------- juntar ---------- */
+function fhArmar(){
+  var h=new Date(), a=h.getFullYear(), m=h.getMonth();
+  var ini=new Date(a,m,1,0,0,0,0);
+  var real={};
+  FH_ORD.forEach(function(o){ if(o.pag>=ini)real[o.sede]=(real[o.sede]||0)+o.monto });
+  /* Solo los talleres del piloto: los que están operando en el ERP hoy.
+     Parinacochas, Duraznos y Villa Salvador tienen historia pero ya no
+     están, y mezclarlos ensuciaba el ranking de capacidad. Se mide por
+     actividad real en los últimos 90 días, así un local que entre al
+     piloto aparece solo, sin tocar nada. */
+  var enPiloto={};
+  FH_ORD.forEach(function(o){ enPiloto[o.sede]=true });
+  var l=[];
+  Object.keys(FH_SEDES).forEach(function(k){
+    var id=Number(k), hs=FH_HIST[id]||[], r=real[id]||0;
+    if(!enPiloto[id])return;
+    if(!hs.length&&!r)return;
+    var suma=0,mejor=null;
+    hs.forEach(function(x){ suma+=x.t; if(!mejor||x.t>mejor.t)mejor=x });
+    var prom=hs.length?suma/hs.length:0;
+    var proy=fhProyectar(r);
+    l.push({sede:id,nom:FH_SEDES[id]||('Sede '+id),hist:hs,
+      meses:hs.length, prom:prom, mejor:mejor,
+      real:r, proy:proy,
+      pprom:prom?proy/prom:null, pmejor:(mejor&&mejor.t)?proy/mejor.t:null});
+  });
+  return l;
+}
+/* El total de la empresa: se suman los históricos mes a mes, no los
+   promedios sueltos, porque los talleres no vivieron los mismos meses. */
+function fhTotal(l){
+  var porMes={}, real=0, proy=0;
+  l.forEach(function(s){
+    real+=s.real; proy+=s.proy;
+    s.hist.forEach(function(x){
+      var k=x.a+'-'+x.m;
+      porMes[k]=(porMes[k]||0)+x.t;
+    });
+  });
+  var hs=Object.keys(porMes).map(function(k){
+    var p=k.split('-'); return {a:Number(p[0]),m:Number(p[1]),t:porMes[k]} });
+  hs.sort(function(x,y){ return (x.a-y.a)||(x.m-y.m) });
+  var suma=0,mejor=null;
+  hs.forEach(function(x){ suma+=x.t; if(!mejor||x.t>mejor.t)mejor=x });
+  var prom=hs.length?suma/hs.length:0;
+  return {sede:'TOT',nom:'TODOS LOS TALLERES',hist:hs,meses:hs.length,prom:prom,
+    mejor:mejor,real:real,proy:proy,
+    pprom:prom?proy/prom:null, pmejor:(mejor&&mejor.t)?proy/mejor.t:null};
+}
+
+/* ---------- las columnas ---------- */
+var FH_COLS=[
+  {k:'pprom', t:'% del promedio', v:function(s){return s.pprom}, pct:true},
+  {k:'pmejor',t:'% del mejor mes', v:function(s){return s.pmejor}, pct:true},
+  {k:'real',  t:'Real del mes', v:function(s){return s.real}},
+  {k:'proy',  t:'Proyectado', v:function(s){return s.proy}},
+  {k:'prom',  t:'Promedio histórico', v:function(s){return s.prom}},
+  {k:'mejor', t:'Mejor mes', v:function(s){return s.mejor?s.mejor.t:0}}
+];
+function fhCol(k){
+  for(var i=0;i<FH_COLS.length;i++)if(FH_COLS[i].k===(k||FH_METRICA))return FH_COLS[i];
+  return FH_COLS[0];
+}
+function fhOrdenCols(){
+  var act=fhCol().k, resto=['pprom','pmejor','real','proy','prom','mejor'];
+  var l=[fhCol(act)];
+  resto.forEach(function(k){ if(k!==act)l.push(fhCol(k)) });
+  return l;
+}
+function fhFmt(v,c){
+  c=c||fhCol();
+  if(c.pct)return fhPct(v);
+  return fhS(v);
+}
+function fhOrdenar(k){
+  if(FH_METRICA===k)FH_DESC=!FH_DESC; else { FH_METRICA=k; FH_DESC=true }
+  fhPintar();
+}
+
+/* ---------- pintar ---------- */
+function fhAbrir(){ if(FH_CARGADO){ fhPintar(); return } fhCargar() }
+function fhCargar(){
+  if(!sb){ $('fhKpis').innerHTML='<div class="aviso rojo">Sin conexión con la base.</div>'; return }
+  if(FH_CARGANDO)return;
+  FH_CARGANDO=true; FH_PESO=null;
+  var b=$('fhBtn'); if(b)b.textContent='Cargando…';
+  detectarEsPrueba(function(){
+    cargarSedesInv(function(){
+      (INV_SEDES||[]).forEach(function(s){ FH_SEDES[s.id]=s.nombre });
+      fhCargarHist(function(e1){
+        fhCargarOrd(function(e2){
+          FH_CARGANDO=false; FH_CARGADO=true;
+          if(b)b.textContent='Actualizar';
+          var err=e1||e2;
+          if(err){
+            $('fhKpis').innerHTML='<div class="aviso rojo">No se pudo leer: '+esc(err)+
+              '. Si dice que falta la tabla, corre el paso 76.</div>';
+            return;
+          }
+          fhPintar();
+        });
+      });
+    });
+  });
+}
+function fhPintar(){
+  if(!$('fhTabla'))return;
+  var l=fhArmar();
+  if(!l.length){
+    $('fhTabla').innerHTML='';
+    $('fhKpis').innerHTML='<div class="vacio">No hay histórico cargado. Corre el paso 76.</div>';
+    $('fhDet').innerHTML=''; return;
+  }
+  var T=fhTotal(l), sg=FH_DESC?1:-1, c=fhCol();
+  l.sort(function(x,y){
+    var a=c.v(x),b=c.v(y);
+    a=(a===null||!isFinite(a))?-1:a; b=(b===null||!isFinite(b))?-1:b;
+    return (b-a)*sg;
+  });
+  var h=new Date();
+  $('fhRango').innerHTML='Mes en curso: <b>'+esc(fhMesT(h.getFullYear(),h.getMonth()+1))+
+    '</b>, del 1 al '+h.getDate()+'. El histórico va de '+
+    esc(T.hist.length?fhMesT(T.hist[0].a,T.hist[0].m):'—')+' a '+
+    esc(T.hist.length?fhMesT(T.hist[T.hist.length-1].a,T.hist[T.hist.length-1].m):'—')+'.';
+  $('fhSub').innerHTML='Toca el título de una columna para ordenar por ella; toca un taller '+
+    'para ver su historia mes a mes. El proyectado usa el peso real de cada día de la semana.';
+  var fuera=[];
+  Object.keys(FH_HIST).forEach(function(k){
+    var hay=false; l.forEach(function(x){ if(String(x.sede)===String(k))hay=true });
+    if(!hay&&FH_SEDES[k])fuera.push(FH_SEDES[k]);
+  });
+  $('fhPiloto').innerHTML='Solo los '+l.length+' talleres del piloto.'+
+    (fuera.length?' Quedan fuera, con historia pero sin movimiento en el ERP: '+
+      esc(fuera.join(', '))+'.':'');
+  fhKpis(T);
+  fhTablaPintar(l,T);
+  fhDetalle(l,T);
+}
+function fhKpis(T){
+  function k(v,l,s2,cls){
+    return '<div class="kpi'+(cls?' '+cls:'')+'"><div class="v">'+v+'</div>'+
+      '<div class="l">'+l+'</div>'+(s2?'<div class="s">'+s2+'</div>':'')+'</div>';
+  }
+  $('fhKpis').innerHTML=
+    '<div class="rgK4">'+
+      k(fhS(T.real),'Real del mes','lo cobrado hasta hoy')+
+      k(fhS(T.proy),'Proyectado','si el mes sigue igual')+
+      k(fhPct(T.pprom),'Del promedio','prom. '+fhS(T.prom))+
+      k(fhPct(T.pmejor),'Del mejor mes',T.mejor?fhS(T.mejor.t)+' · '+fhMesT(T.mejor.a,T.mejor.m):'—')+
+    '</div>';
+}
+function fhTablaPintar(l,T){
+  var cols=fhOrdenCols(), act=fhCol();
+  function celdas(s){
+    return cols.map(function(c){
+      var v=c.v(s);
+      var ex=(c.k==='mejor'&&s.mejor)?'<div class="hint" style="margin-top:2px">'+
+        esc(fhMesT(s.mejor.a,s.mejor.m))+'</div>':
+        (c.k==='prom'?'<div class="hint" style="margin-top:2px">'+s.meses+' meses</div>':'');
+      return '<td class="der num">'+fhFmt(v,c)+ex+'</td>';
+    }).join('');
+  }
+  var filas=l.map(function(s,i){
+    return '<tr class="rgF'+(FH_ABIERTA===s.sede?' on':'')+'" onclick="fhAbrirSede('+s.sede+')">'+
+      '<td class="sd"><span class="rgPos'+(FH_ABIERTA===s.sede?' on':'')+'">'+(i+1)+'</span> '+
+      esc(s.nom)+'</td>'+celdas(s)+'</tr>';
+  }).join('');
+  filas+='<tr class="rgF rgTot'+(FH_ABIERTA==='TOT'?' on':'')+'" onclick="fhAbrirSede(\'TOT\')">'+
+    '<td class="sd"><span class="rgPos'+(FH_ABIERTA==='TOT'?' on':'')+'">Σ</span> '+
+    '<b>TOTAL</b> · '+l.length+' talleres</td>'+celdas(T)+'</tr>';
+  var th='<th class="sd">Taller</th>'+cols.map(function(c){
+    var f=(c.k===act.k)?'<span class="rgOrd">'+(FH_DESC?'▼':'▲')+'</span>':'';
+    return '<th class="der orden'+(c.k===act.k?' act':'')+'" onclick="fhOrdenar(\''+c.k+'\')">'+
+      c.t+f+'</th>';
+  }).join('');
+  $('fhTabla').innerHTML='<thead><tr>'+th+'</tr></thead><tbody>'+filas+'</tbody>';
+}
+function fhAbrirSede(id){ FH_ABIERTA=(FH_ABIERTA===id)?null:id; fhPintar() }
+/* La historia mes a mes, con el promedio de fondo y el mes en curso
+   proyectado al final, para ver de un golpe si se está lejos o cerca. */
+function fhDetalle(l,T){
+  var z=$('fhDet'); if(!z)return;
+  if(FH_ABIERTA===null){ z.innerHTML=''; return }
+  var s=null;
+  if(FH_ABIERTA==='TOT')s=T; else l.forEach(function(x){ if(x.sede===FH_ABIERTA)s=x });
+  if(!s){ z.innerHTML=''; return }
+  var max=Math.max(s.mejor?s.mejor.t:0, s.proy)||1;
+  var h=new Date();
+  var barras=s.hist.map(function(x){
+    var esMejor=(s.mejor&&x.a===s.mejor.a&&x.m===s.mejor.m);
+    return '<div class="d" title="'+esc(fhMesT(x.a,x.m))+' · '+fhS(x.t)+'">'+
+      '<div class="vv">'+rgCorto(x.t)+'</div>'+
+      '<div class="par"><div class="b'+(esMejor?' top':'')+
+        '" style="height:'+Math.round(x.t*104/max)+'px"></div></div>'+
+      '<div class="e">'+FH_MESES[x.m-1]+' <b>'+String(x.a).slice(2)+'</b></div></div>';
+  }).join('');
+  /* el mes en curso va aparte y marcado, porque todavía no terminó */
+  barras+='<div class="d fhHoy" title="mes en curso · real '+fhS(s.real)+
+    ' · proyectado '+fhS(s.proy)+'">'+
+    '<div class="vv">'+rgCorto(s.proy)+'</div>'+
+    '<div class="par"><div class="b proy" style="height:'+Math.round(s.proy*104/max)+'px">'+
+      '<i style="height:'+Math.round(s.real*100/(s.proy||1))+'%"></i></div></div>'+
+    '<div class="e">'+FH_MESES[h.getMonth()]+' <b>'+String(h.getFullYear()).slice(2)+'</b></div></div>';
+  z.innerHTML='<div class="rgDet">'+
+    '<b>'+esc(s.nom)+'</b> · '+s.meses+' meses de historia'+
+    (s.mejor?' · mejor mes '+fhS(s.mejor.t)+' en '+esc(fhMesT(s.mejor.a,s.mejor.m)):'')+
+    '<div class="rgLin fhLin">'+barras+'</div>'+
+    '<div class="rgPista">Desliza de lado para recorrer la historia.</div>'+
+    '<div class="rgLey">'+
+      '<span><b style="background:var(--rojo)"></b>Mes cerrado</span>'+
+      '<span><b style="background:var(--ambar)"></b>Mejor mes</span>'+
+      '<span><b style="background:var(--gris2)"></b>Mes en curso · lo lleno es lo real, lo claro lo que falta</span>'+
+    '</div>'+
+    '<div class="rgLey"><span>Promedio mensual · <b style="background:none;width:auto">'+
+      fhS(s.prom)+'</b></span><span>Proyectado · <b style="background:none;width:auto">'+
+      fhS(s.proy)+'</b> ('+fhPct(s.pprom)+' del promedio, '+fhPct(s.pmejor)+' del mejor)</span></div>'+
+    '<button class="btn sec rgCerrar" onclick="fhAbrirSede('+
+      (FH_ABIERTA==='TOT'?'\'TOT\'':s.sede)+')">Cerrar</button></div>';
+}
+
+/* ============================================================
    ACTUALIZACIÓN AUTOMÁTICA
    El link es siempre el mismo. Al abrir, la app mira los
    primeros bytes del archivo publicado: si allí hay una versión
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=291;
+var APP_VER=292;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
