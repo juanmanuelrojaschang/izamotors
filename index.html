@@ -1,4 +1,4 @@
-<!--IZAV:290-->
+<!--IZAV:291-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -1197,9 +1197,11 @@ tr.sel td{background:var(--rojo-cl)}
 /* el nombre del local se queda quieto mientras las columnas se deslizan:
    sin esto, al correr la tabla de lado no se sabía de quién era la fila */
 #rgTabla th.sd,#rgTabla td.sd{position:sticky;left:0;z-index:2;background:var(--blanco);
-  min-width:168px;text-align:left;box-shadow:1px 0 0 var(--gris2)}
+  min-width:176px;text-align:left;box-shadow:1px 0 0 var(--gris2);white-space:nowrap}
 #rgTabla thead th.sd{z-index:3;background:var(--blanco)}
-#rgTabla td.der{min-width:104px}
+/* el nombre a la izquierda; los números al centro de su columna */
+#rgTabla td.der,#rgTabla th.der{min-width:104px;text-align:center}
+#rgTabla td.act .rgBar{margin-left:auto;margin-right:auto;max-width:92px}
 #rgTabla td.act{background:var(--gris)}
 #rgTabla th.orden{cursor:pointer;white-space:nowrap;-webkit-user-select:none;user-select:none}
 #rgTabla th.orden:hover{color:var(--tinta)}
@@ -1219,8 +1221,7 @@ tr.rgTot td.sd{background:var(--gris)}
 .rgPos.on{background:var(--rojo);color:#fff}
 .rgMov{font-size:11px;font-weight:700;margin-left:6px}
 .rgMov.sube{color:var(--verde)}.rgMov.baja{color:var(--rojo)}.rgMov.igual{color:var(--mudo)}
-.rgMov.nuevo{color:var(--mudo);background:var(--gris2);border-radius:5px;padding:1px 5px;
-  font-size:9.5px;text-transform:uppercase;letter-spacing:.04em}
+
 .rgBar{height:4px;border-radius:3px;background:var(--gris2);margin-top:5px;overflow:hidden}
 .rgBar i{display:block;height:100%;background:var(--rojo)}
 .rgCalorBox{overflow:auto;-webkit-overflow-scrolling:touch;max-height:70vh}
@@ -17602,9 +17603,9 @@ function rgPintarRanking(lista,prev){
     var ahora=hoyC.indexOf(s.sede);
     var tt=' puesto'+(Math.abs(ant-ahora)===1?'':'s')+' en '+rgEtq().toLowerCase()+
       ' contra '+rgPrevioT();
-    var mov=ant<0
-      ?'<span class="rgMov nuevo" title="no vendía en '+esc(rgPrevioT())+
-        ', así que no hay con qué compararlo">nuevo</span>'
+    /* sin nada que comparar, mejor nada: una etiqueta por local ensuciaba
+       la columna y encima partía el nombre en dos líneas */
+    var mov=ant<0 ? ''
       :ant>ahora?'<span class="rgMov sube" title="subió '+(ant-ahora)+esc(tt)+'">▲'+(ant-ahora)+'</span>'
       :ant<ahora?'<span class="rgMov baja" title="bajó '+(ahora-ant)+esc(tt)+'">▼'+(ahora-ant)+'</span>'
       :'<span class="rgMov igual" title="mismo puesto que en '+esc(rgPrevioT())+'">=</span>';
@@ -17726,7 +17727,7 @@ function rgPintarCalor(lista,r){
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=290;
+var APP_VER=291;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
