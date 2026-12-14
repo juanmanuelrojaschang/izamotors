@@ -1,4 +1,4 @@
-<!--IZAV:292-->
+<!--IZAV:293-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -17774,7 +17774,10 @@ function rgPintarCalor(lista,r){
    mayorista: antes venía mezclado y no se puede comparar.
    ============================================================ */
 var FH_SEDES={}, FH_HIST={}, FH_ORD=[], FH_PESO=null;
-var FH_ABIERTA='TOT', FH_CARGADO=false, FH_CARGANDO=false, FH_METRICA='pprom', FH_DESC=true;
+/* El ranking arranca por FACTURACIÓN, no por porcentaje: lo primero que
+   se quiere ver es quién vende más, y recién después a qué porcentaje
+   de su capacidad está. Los dos porcentajes siguen a un toque. */
+var FH_ABIERTA='TOT', FH_CARGADO=false, FH_CARGANDO=false, FH_METRICA='real', FH_DESC=true;
 
 function fhS(n){ return 'S/ '+Number(n||0).toLocaleString('es-PE',{maximumFractionDigits:0}) }
 function fhPct(n){ return (n===null||!isFinite(n))?'—':Math.round(n*100)+'%' }
@@ -17901,10 +17904,10 @@ function fhTotal(l){
 
 /* ---------- las columnas ---------- */
 var FH_COLS=[
-  {k:'pprom', t:'% del promedio', v:function(s){return s.pprom}, pct:true},
-  {k:'pmejor',t:'% del mejor mes', v:function(s){return s.pmejor}, pct:true},
   {k:'real',  t:'Real del mes', v:function(s){return s.real}},
   {k:'proy',  t:'Proyectado', v:function(s){return s.proy}},
+  {k:'pprom', t:'% del promedio', v:function(s){return s.pprom}, pct:true},
+  {k:'pmejor',t:'% del mejor mes', v:function(s){return s.pmejor}, pct:true},
   {k:'prom',  t:'Promedio histórico', v:function(s){return s.prom}},
   {k:'mejor', t:'Mejor mes', v:function(s){return s.mejor?s.mejor.t:0}}
 ];
@@ -17913,7 +17916,7 @@ function fhCol(k){
   return FH_COLS[0];
 }
 function fhOrdenCols(){
-  var act=fhCol().k, resto=['pprom','pmejor','real','proy','prom','mejor'];
+  var act=fhCol().k, resto=['real','proy','pprom','pmejor','prom','mejor'];
   var l=[fhCol(act)];
   resto.forEach(function(k){ if(k!==act)l.push(fhCol(k)) });
   return l;
@@ -18076,7 +18079,7 @@ function fhDetalle(l,T){
    mayor que la suya, se recarga con un parámetro nuevo y trae
    el código fresco. Nadie tiene que enterarse de nada.
    ============================================================ */
-var APP_VER=292;
+var APP_VER=293;
 /* El número se escribe solo: cuando estaba a mano en el HTML se quedó
    clavado en 164 mientras el código ya iba por la 171. */
 try{
